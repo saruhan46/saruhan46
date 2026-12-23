@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.rounded.AutoFixNormal
 import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridOn
@@ -54,6 +53,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.saruhan.ajanda.R
 import com.saruhan.ajanda.core.InkChange
 import com.saruhan.ajanda.core.InkHistory
 import com.saruhan.ajanda.core.InkPoint
@@ -206,7 +208,7 @@ private fun PageToolbar(state: PageState, pen: PenState, settings: Settings) {
         ToolButton(Icons.Rounded.BorderColor, "Fosforlu kalem", selected = pen.tool == InkTool.HIGHLIGHTER) {
             pen.tool = InkTool.HIGHLIGHTER
         }
-        ToolButton(Icons.Rounded.AutoFixNormal, "Silgi", selected = pen.tool == InkTool.ERASER) { pen.tool = InkTool.ERASER }
+        ToolButton(ImageVector.vectorResource(R.drawable.ic_eraser), "Silgi", selected = pen.tool == InkTool.ERASER) { pen.tool = InkTool.ERASER }
         ToolButton(Icons.Outlined.TouchApp, "Parmakla çiz", selected = settings.fingerDraws) {
             settings.fingerDraws = !settings.fingerDraws
         }
@@ -229,7 +231,7 @@ private fun PageToolbar(state: PageState, pen: PenState, settings: Settings) {
 
 @Composable
 private fun <T> Menu(
-    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, items: List<T>,
+    icon: ImageVector, label: String, items: List<T>,
     name: (T) -> String, selected: (T) -> Boolean, onPick: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
