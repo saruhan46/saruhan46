@@ -1,0 +1,170 @@
+package com.saruhan.ajanda.ui
+
+import android.app.Application
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.saruhan.ajanda.AjandaApp
+import com.saruhan.ajanda.MainActivity
+import com.saruhan.ajanda.core.Status
+import com.saruhan.ajanda.core.decodePoints
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "tr-w1067dp-h711dp-land-xhdpi")
+class AppTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val app get() = ApplicationProvider.getApplicationContext<Application>() as AjandaApp
+    private fun tasks() = runBlocking { app.dao.allTasks() }
+    private fun until(condition: () -> Boolean) = rule.waitUntil(10_000) { condition() }
+    private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun `a quick task appears and can be finished`() {
+        rule.onNodeWithText("Görev ekle").performTextInput("Süt al")
+        rule.onNodeWithContentDescription("Görevi ekle").performClick()
+        until { shown("1 görev kaldı") }
+        rule.onNodeWithContentDescription("Bitti olarak işaretle").performClick()
+        until { shown("Hepsi bitti") }
+        assertEquals(Status.DONE, tasks().single().status)
+    }
+
+    @Test fun `finger drawing is opt-in, and undo removes it`() {
+        until { rule.onAllNodesWithTagCount("page") == 1 }
+        val page = rule.onNodeWithTag("page")
+        fun strokes() = runBlocking { app.dao.allStrokes().size }
+        fun draw() = page.performTouchInput { swipe(Offset(200f, 200f), Offset(500f, 300f)) }
+        draw(); rule.waitForIdle(); assertEquals(0, strokes())
+        rule.onNodeWithContentDescription("Parmakla çiz").performClick()
+        draw(); until { strokes() == 1 }
+        rule.onNodeWithContentDescription("Çizimi geri al").performClick()
+        until { strokes() == 0 }
+        rule.onNodeWithContentDescription("Çizimi yinele").performClick()
+        until { strokes() == 1 }
+        rule.onNodeWithContentDescription("Silgi").performClick()
+        page.performTouchInput { swipe(Offset(350f, 150f), Offset(350f, 350f)) }
+        until { strokes() == 0 }
+    }
+
+    @Test fun `the pen draws without any setting, a palm beside it does not, and its side button erases`() {
+        until { rule.onAllNodesWithTagCount("page") == 1 }
+        val bounds = rule.onNodeWithTag("page").fetchSemanticsNode().boundsInWindow
+        fun strokes() = runBlocking { app.dao.allStrokes() }
+        fun send(action: Int, x: Float, y: Float, buttons: Int = 0, palm: Boolean = false) {
+            val tools = if (palm) listOf(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_FINGER) else listOf(MotionEvent.TOOL_TYPE_STYLUS)
+            val props = Array(tools.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = tools[i] } }
+            val coords = Array(tools.size) { i ->
+                MotionEvent.PointerCoords().apply {
+                    this.x = bounds.left + if (i == 0) x else 600f; this.y = bounds.top + if (i == 0) y else 600f
+                    pressure = .7f; size = 1f
+                }
+            }
+            val now = SystemClock.uptimeMillis()
+            val event = MotionEvent.obtain(now, now, action, tools.size, props, coords, 0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+            rule.runOnUiThread { rule.activity.window.decorView.dispatchTouchEvent(event) }
+        }
+        send(MotionEvent.ACTION_DOWN, 100f, 200f)
+        send(MotionEvent.ACTION_MOVE, 200f, 220f)
+        send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 200f, 220f, palm = true)
+        send(MotionEvent.ACTION_MOVE, 300f, 240f, palm = true)
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 300f, 240f, palm = true)
+        send(MotionEvent.ACTION_UP, 300f, 240f)
+        until { strokes().size == 1 }
+        val points = decodePoints(strokes().single().points)
+        assertEquals(3, points.size)
+        assertEquals(.7f, points[0].pressure, .01f)
+
+        val button = MotionEvent.BUTTON_STYLUS_PRIMARY
+        send(MotionEvent.ACTION_DOWN, 200f, 150f, button)
+        send(MotionEvent.ACTION_MOVE, 200f, 220f, button)
+        send(MotionEvent.ACTION_UP, 200f, 220f)
+        until { strokes().isEmpty() }
+    }
+
+    @Test fun `typing in the journal is kept across sections`() {
+        until { rule.onAllNodesWithTagCount("page") == 1 }
+        rule.onNodeWithContentDescription("Sayfa metni").performTextInput("Güzel bir gün")
+        rule.onNodeWithText("Plan").performClick()
+        rule.onAllNodesWithText("Bugün")[0].performClick()
+        until { shown("Güzel bir gün") }
+    }
+
+    @Test fun `a branch becomes one linked task and one linked note`() {
+        rule.onNodeWithText("Harita").performClick()
+        until { shown("Yeni harita") }
+        rule.onNodeWithText("Yeni harita").performClick()
+        rule.onNodeWithText("Ad").performTextInput("Tatil")
+        rule.onNodeWithText("Oluştur").performClick()
+        until { rule.onAllNodesWithTagCount("map") == 1 }
+        rule.onNodeWithTag("map").performTouchInput { click(center) }
+        rule.onNodeWithText("Alt dal").performClick()
+        rule.onNodeWithContentDescription("Dal adı").performTextInput("Bilet al")
+        rule.onNodeWithContentDescription("Dal adı").performImeAction()
+        rule.onNodeWithText("Görev yap").performClick()
+        until { shown("Kaydet") }
+        rule.onNodeWithText("Kaydet").performClick()
+        until { shown("Göreve git") }
+        // Undo steps past naming must not lose the link or make a second task.
+        rule.onNodeWithContentDescription("Geri al").performClick()
+        rule.onNodeWithContentDescription("Yinele").performClick()
+        val branch = { runBlocking { app.dao.allNodes() }.firstOrNull { it.text == "Bilet al" } }
+        until { branch()?.taskId != null }
+        assertEquals("Bilet al", tasks().single().title)
+
+        rule.onNodeWithTag("map").performTouchInput { click(center.copy(x = width * .67f)) }
+        rule.waitForIdle()
+        if (!shown("Not yap")) return fail("Dal seçilemedi")
+        rule.onNodeWithText("Not yap").performClick()
+        until { shown("Bilet al") && rule.onAllNodesWithTagCount("page") == 1 }
+        assertNotNull(branch()!!.pageId)
+        rule.onNodeWithContentDescription("Haritada göster").performClick()
+        until { shown("Nota git") }
+    }
+
+    @Test fun `an unnamed new branch is dropped`() {
+        val map = app.repository.createMap("Boş")
+        rule.onNodeWithText("Harita").performClick()
+        until { shown("Boş") }
+        rule.onNodeWithText("Boş").performClick()
+        until { rule.onAllNodesWithTagCount("map") == 1 }
+        rule.onNodeWithTag("map").performTouchInput { click(center) }
+        rule.onNodeWithText("Alt dal").performClick()
+        rule.onNodeWithContentDescription("Dal adı").performImeAction()
+        rule.waitForIdle()
+        assertEquals(1, runBlocking { app.repository.nodesOf(map.id) }.size)
+    }
+
+    @Test fun `a card dragged across the board changes status`() {
+        app.repository.save(com.saruhan.ajanda.core.Task(title = "Rapor"))
+        rule.onNodeWithText("Plan").performClick()
+        rule.onNodeWithText("Pano").performClick()
+        until { shown("Rapor") }
+        rule.onNodeWithText("Rapor").performTouchInput {
+            down(center); advanceEventTime(800); repeat(10) { moveBy(Offset(60f, 5f)); advanceEventTime(16) }; up()
+        }
+        until { tasks().single().status == Status.DOING }
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTagCount(tag: String) =
+        onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
+}

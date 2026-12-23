@@ -1,0 +1,26 @@
+# Ajanda
+
+Android tabletler için zihin haritası, iş planı ve sayfalı not defterini birleştiren ajanda. Xiaomi Pad 7 Pro düşünülerek yapıldı; internet ve hesap gerektirmez.
+
+- **Bugün:** günün görevleri ve ajanda sayfası yan yana; günler arasında kaydırılır.
+- **Harita:** dal ekleme, sürükleme, renk, daraltma, yakınlaştırma, geri alma. Bir dal göreve veya nota dönüşür ve ona bağlı kalır.
+- **Plan:** hafta, ay ve pano; tarih, öncelik, hatırlatma. Panoda kartı basılı tutup sürükleyin.
+- **Notlar:** defterler ve sayfalar; klavye ve kalem aynı sayfada; çizgili, kareli, noktalı veya düz kâğıt.
+
+Kalem her zaman çizer, parmak kaydırır. Kaleminiz yoksa sayfadaki "Parmakla çiz" düğmesini açın; o zaman iki parmak kaydırır.
+
+Veriler yalnızca tablettedir. **Ayarlar > Yedek al** ile dosyaya kaydedilir, **Geri yükle** ile geri alınır.
+
+## Derleme
+
+JDK 17+ ve Android SDK 36 gerekir.
+
+```sh
+./gradlew testDebugUnitTest        # testler
+./gradlew recordRoborazziDebug     # testler + app/build/screens altına ekran görüntüleri
+AJANDA_KEYSTORE=/yol/ajanda.jks AJANDA_KEYSTORE_PASSWORD=... ./gradlew assembleRelease
+```
+
+İmza anahtarı depoda değildir. Güncellemenin eski sürümün üstüne kurulabilmesi için hep aynı anahtar kullanılmalıdır.
+
+Başlık yazı tipi: Bricolage Grotesque (SIL OFL, `licenses/`).
