@@ -1,10 +1,8 @@
 package com.saruhan.ajanda.ui
 
-import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,9 +12,7 @@ import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,23 +64,6 @@ internal class Glide {
         progress.snapTo(0f)
         progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
     }
-}
-
-/** Seconds since the map opened, or standing still if the user has turned animations off. */
-@Composable
-private fun rememberClock(): () -> Float {
-    val seconds = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        if (!ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
-        var start = -1L
-        var last = 0L
-        while (true) withInfiniteAnimationFrameMillis { now ->
-            if (start < 0) start = now
-            // Smooth enough at 60 frames a second, on screens that could do 144.
-            if (now - last >= 15) { last = now; seconds.floatValue = (now - start) / 1000f }
-        }
-    }
-    return { seconds.floatValue }
 }
 
 /**

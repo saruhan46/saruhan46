@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -44,11 +45,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,7 +68,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.saruhan.ajanda.core.Priority
 import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
 import com.saruhan.ajanda.core.label
@@ -105,7 +110,10 @@ fun PlanScreen(repo: Repository, nav: Nav) {
         }
         SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 24.dp).width(320.dp)) {
             PlanView.entries.forEachIndexed { i, v ->
-                SegmentedButton(view == v, { view = v }, SegmentedButtonDefaults.itemShape(i, 3), icon = {}) { Text(v.label) }
+                SegmentedButton(
+                    view == v, { view = v }, SegmentedButtonDefaults.itemShape(i, 3), icon = {},
+                    colors = SegmentedButtonDefaults.colors(activeContainerColor = branchColor(0), activeContentColor = onBranch, inactiveContainerColor = Color.Transparent),
+                ) { Text(v.label) }
             }
         }
         val body = Modifier.weight(1f).padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
@@ -122,7 +130,7 @@ private fun WeekView(week: List<LocalDate>, today: LocalDate, tasks: List<Task>,
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(modifier) {
         val gap = 8.dp
-        val column = max((maxWidth - gap * 6) / 7, 128.dp)
+        val column = max((maxWidth - gap * 6) / 7, 120.dp)
         val scroll = rememberScrollState()
         val step = with(LocalDensity.current) { (column + gap).roundToPx() }
         LaunchedEffect(week, step) { scroll.scrollTo(week.indexOf(today).coerceAtLeast(0) * step) }
@@ -130,14 +138,15 @@ private fun WeekView(week: List<LocalDate>, today: LocalDate, tasks: List<Task>,
             week.forEach { day ->
                 val mine = tasks.filter { it.day == day.toEpochDay() }.sortedBy { it.status == Status.DONE }
                 Column(
-                    Modifier.width(column).fillMaxHeight().clip(MaterialTheme.shapes.medium).background(scheme.surfaceContainerLow),
+                    Modifier.width(column).fillMaxHeight().glass(16.dp)
+                        .then(if (day == today) Modifier.border(1.5.dp, accent(0), RoundedCornerShape(16.dp)) else Modifier),
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().background(if (day == today) scheme.primary else scheme.surfaceContainerHighest)
-                            .clickable { nav.openDay(day) }.padding(12.dp, 8.dp),
+                        Modifier.fillMaxWidth().then(if (day == today) Modifier.background(Lit) else Modifier)
+                            .clickable { nav.openDay(day) }.meter(mine).padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
                         Arrangement.SpaceBetween, Alignment.CenterVertically,
                     ) {
-                        val color = if (day == today) scheme.onPrimary else scheme.onSurface
+                        val color = if (day == today) onBranch else scheme.onSurface
                         Text(day.weekday(), color = color, style = MaterialTheme.typography.labelLarge)
                         Text("${day.dayOfMonth}", color = color, style = MaterialTheme.typography.titleLarge)
                     }
@@ -153,13 +162,32 @@ private fun WeekView(week: List<LocalDate>, today: LocalDate, tasks: List<Task>,
     }
 }
 
+/** A thin line filling up as the day's [tasks] get done. */
+private fun Modifier.meter(tasks: List<Task>) = drawBehind {
+    val y = size.height - 5.dp.toPx()
+    val from = 12.dp.toPx()
+    val to = size.width - from
+    fun line(brush: Brush, end: Float) = drawLine(brush, Offset(from, y), Offset(end, y), 3.dp.toPx(), StrokeCap.Round)
+    line(SolidColor(Color.Gray.copy(alpha = .35f)), to)
+    val done = tasks.count { it.status == Status.DONE }
+    if (done > 0) line(Brush.horizontalGradient(Sweep), from + (to - from) * done / tasks.size)
+}
+
+/** The more there is to do, the brighter the day. */
+private fun Modifier.heat(open: Int): Modifier {
+    val heat = open.coerceAtMost(5) / 5f
+    val shape = RoundedCornerShape(12.dp)
+    return clip(shape).background(Brush.linearGradient(listOf(neon(4).copy(alpha = .02f + .3f * heat), neon(2).copy(alpha = .05f + .2f * heat))))
+        .border(1.dp, neon(2).copy(alpha = .22f + .6f * heat), shape)
+}
+
 @Composable
 private fun TaskCard(task: Task, showDate: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val done = task.status == Status.DONE
     Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(scheme.surfaceContainerLowest)
-            .border(1.dp, scheme.outlineVariant, MaterialTheme.shapes.small).then(modifier).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.surfaceContainerLowest.copy(alpha = .7f))
+            .taskLight(task, 12.dp, framed = true).then(modifier).padding(start = 15.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
     ) {
         Text(
             task.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -174,7 +202,7 @@ private fun TaskCard(task: Task, showDate: Boolean, modifier: Modifier = Modifie
 private fun MonthView(month: YearMonth, today: LocalDate, tasks: List<Task>, nav: Nav, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val byDay = tasks.filter { it.day != null }.groupBy { it.day }
-    Column(modifier.clip(MaterialTheme.shapes.medium).background(scheme.surfaceContainerLow)) {
+    Column(modifier) {
         val weeks = monthGrid(month).chunked(7)
         Row(Modifier.padding(vertical = 8.dp)) {
             weeks.first().forEach {
@@ -185,11 +213,11 @@ private fun MonthView(month: YearMonth, today: LocalDate, tasks: List<Task>, nav
             }
         }
         weeks.forEach { days ->
-            Row(Modifier.weight(1f)) {
+            Row(Modifier.weight(1f).padding(bottom = 6.dp), Arrangement.spacedBy(6.dp)) {
                 days.forEach { day ->
                     MonthCell(
                         day, day == today, YearMonth.from(day) == month, byDay[day.toEpochDay()].orEmpty(),
-                        Modifier.weight(1f).fillMaxHeight().border(.5.dp, scheme.outlineVariant).clickable { nav.openDay(day) },
+                        Modifier.weight(1f).fillMaxHeight().heat(byDay[day.toEpochDay()].orEmpty().count { it.status != Status.DONE }).clickable { nav.openDay(day) },
                     )
                 }
             }
@@ -204,17 +232,17 @@ private fun MonthCell(day: LocalDate, isToday: Boolean, inMonth: Boolean, tasks:
         val lines = ((maxHeight - 36.dp) / 20.dp).toInt().coerceAtLeast(0)
         val shown = if (tasks.size > lines) tasks.take((lines - 1).coerceAtLeast(0)) else tasks
         Column(Modifier.padding(4.dp)) {
-            Box(Modifier.size(28.dp).background(if (isToday) scheme.primary else Color.Transparent, CircleShape), Alignment.Center) {
+            Box((if (isToday) Modifier.glow(neon(0), 14.dp, 6.dp).size(28.dp).background(Lit, CircleShape) else Modifier.size(28.dp)), Alignment.Center) {
                 Text(
-                    "${day.dayOfMonth}", color = if (isToday) scheme.onPrimary else scheme.onSurface,
+                    "${day.dayOfMonth}", color = if (isToday) onBranch else scheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
             shown.forEach {
                 Text(
                     it.title, Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(MaterialTheme.shapes.extraSmall)
-                        .background(if (it.priority == Priority.HIGH) scheme.tertiary.copy(alpha = .18f) else scheme.secondaryContainer)
-                        .padding(horizontal = 4.dp),
+                        .background(neon(glowOf(it)).copy(alpha = .22f)).drawBehind { drawRect(neon(glowOf(it)), size = Size(2.dp.toPx(), size.height)) }
+                        .padding(start = 6.dp, end = 4.dp),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     textDecoration = if (it.status == Status.DONE) TextDecoration.LineThrough else null,
                 )
@@ -245,12 +273,17 @@ private fun BoardView(tasks: List<Task>, repo: Repository, nav: Nav, modifier: M
                 val mine = tasks.filter { it.status == status }
                 val aimed = dragged != null && target() == status
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.medium)
-                        .background(if (aimed) scheme.primaryContainer else scheme.surfaceContainerLow),
+                    Modifier.weight(1f).fillMaxHeight().glass()
+                        .then(if (aimed) Modifier.background(neon(glowOf(status)).copy(alpha = .16f)).border(2.dp, accent(glowOf(status)), RoundedCornerShape(20.dp)) else Modifier),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp, 12.dp), Arrangement.SpaceBetween) {
-                        Text(status.label, style = MaterialTheme.typography.titleMedium)
-                        Text("${mine.size}", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+                    val color = glowOf(status)
+                    Row(
+                        Modifier.padding(12.dp).glow(neon(color), 20.dp, 7.dp).fillMaxWidth()
+                            .background(Brush.linearGradient(listOf(branchColor(color), branchEnd(color))), CircleShape).padding(16.dp, 8.dp),
+                        Arrangement.SpaceBetween,
+                    ) {
+                        Text(status.label, style = MaterialTheme.typography.titleMedium, color = onBranch, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${mine.size}", style = MaterialTheme.typography.titleMedium, color = onBranch)
                     }
                     LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(mine, { it.id }) { task ->

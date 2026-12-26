@@ -4,8 +4,6 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,9 +51,9 @@ import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.NodeSize
 import com.saruhan.ajanda.data.Repository
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 @Composable
 fun MapScreen(repo: Repository, nav: Nav) {
@@ -104,9 +101,7 @@ private fun MapGrid(maps: List<MindMap>, repo: Repository, nav: Nav) {
         ) {
             items(maps, { it.id }) { map ->
                 Column(
-                    Modifier.clip(MaterialTheme.shapes.large).background(scheme.surfaceContainerLow)
-                        .border(1.dp, scheme.outlineVariant, MaterialTheme.shapes.large)
-                        .clickable { nav.openMap(map.id) },
+                    Modifier.glass().clickable { nav.openMap(map.id) },
                 ) {
                     Thumbnail(byMap[map.id].orEmpty(), Modifier.fillMaxWidth().height(150.dp).padding(16.dp))
                     Row(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -1,0 +1,424 @@
+import {
+  NEON, attempt, askName, banner, button, cancel, clock, confirm, dialog, format, fromIso, get, h, hud, icon, iso, long, mapIcons, monday, net, post, s, send,
+  shape, short, submit, tint, tool, today, COLORS, ENDS,
+} from './ui.js';
+import { MapView } from './map.js';
+import { PageView } from './page.js';
+
+const store = { tasks: null, maps: null, links: [], notebooks: null, pages: [] };
+const STATUS = { TODO: 'Yapılacak', DOING: 'Yapılıyor', DONE: 'Bitti' };
+const PRIORITY = { LOW: 'Düşük', NORMAL: 'Normal', HIGH: 'Yüksek' };
+const STATUS_COLOR = { TODO: 3, DOING: 2, DONE: 5 };
+const late = task => task.day != null && task.day < today() && task.status !== 'DONE';
+const go = (...parts) => { location.hash = '/' + parts.filter(p => p != null).join('/'); };
+
+// ---- Tasks
+
+const saveTask = task => attempt(() => post('task', task));
+
+function meta(task, dated) {
+  const parts = [
+    task.priority === 'HIGH' && h('span', { class: 'flag', title: 'Yüksek öncelik' }, icon('flag')),
+    dated && task.day != null && h('span', { class: late(task) ? 'late' : '' }, short(task.day)),
+    task.reminderMinute != null && h('span', null, icon('bell'), clock(task.reminderMinute)),
+  ].filter(Boolean);
+  return parts.length > 0 && h('div', { class: 'meta' }, parts);
+}
+const taskColor = task => task.priority === 'HIGH' && task.status !== 'DONE' ? 1 : STATUS_COLOR[task.status];
+
+function taskRow(task, dated) {
+  const done = task.status === 'DONE';
+  return h('div', { class: 'task' + (done ? ' done' : ''), style: tint(taskColor(task)) },
+    h('button', {
+      type: 'button', class: 'check', role: 'checkbox', 'aria-checked': done, 'aria-label': task.title,
+      onclick: () => saveTask({ ...task, status: done ? 'TODO' : 'DONE' }),
+    }, done && icon('check')),
+    h('button', { type: 'button', class: 'open', onclick: () => editTask(task) }, h('span', { class: 'title' }, task.title), meta(task, dated)));
+}
+const taskCard = (task, dated) => h('button', {
+  type: 'button', class: 'card' + (task.status === 'DONE' ? ' done' : ''), style: tint(taskColor(task)), draggable: 'true',
+  onclick: () => editTask(task),
+  ondragstart: e => { e.dataTransfer.setData('text/plain', task.id); e.dataTransfer.effectAllowed = 'move'; },
+}, h('span', { class: 'title' }, task.title), meta(task, dated));
+
+/** Lets a task card be dropped on [el]. */
+function dropTarget(el, change) {
+  let depth = 0;
+  const lit = on => el.classList.toggle('aimed', on);
+  el.addEventListener('dragenter', () => { depth++; lit(true); });
+  el.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; lit(false); } });
+  el.addEventListener('dragover', e => e.preventDefault());
+  el.addEventListener('drop', e => {
+    e.preventDefault(); depth = 0; lit(false);
+    const task = store.tasks.find(t => t.id === e.dataTransfer.getData('text/plain'));
+    if (task) saveTask({ ...task, ...change });
+  });
+  return el;
+}
+
+function choice(name, label, options, value) {
+  return h('fieldset', { class: 'choice' }, h('legend', null, label),
+    Object.entries(options).map(([key, text]) => h('label', null, h('input', { type: 'radio', name, value: key, checked: key === value }), h('span', null, text))));
+}
+
+function editTask(task) {
+  const exists = !!task.id;
+  const link = store.links.find(l => l.target === task.id);
+  const title = h('input', { type: 'text', value: task.title ?? '', placeholder: 'Ne yapılacak?', 'aria-label': 'Ne yapılacak?', required: true, maxlength: 5000 });
+  const notes = h('textarea', { value: task.notes ?? '', placeholder: 'Açıklama', 'aria-label': 'Açıklama', rows: 3 });
+  const day = h('input', { type: 'date', value: task.day != null ? iso(task.day) : '', min: '1900-01-01', max: '2140-01-01' });
+  const time = h('input', { type: 'time', value: task.reminderMinute != null ? clock(task.reminderMinute) : '' });
+  time.addEventListener('change', () => { if (time.value && !day.value) day.value = iso(today()); });
+  const box = dialog(exists ? 'Görev' : 'Yeni görev', [
+    title, notes,
+    h('div', { class: 'pair' }, h('label', null, 'Tarih', day), h('label', null, 'Hatırlatma', time)),
+    choice('priority', 'Öncelik', PRIORITY, task.priority ?? 'NORMAL'), choice('status', 'Durum', STATUS, task.status ?? 'TODO'),
+    h('p', { class: 'hint' }, 'Hatırlatma, tabletinizde bildirim olarak gelir.'),
+  ], [cancel(), submit('Kaydet')]);
+  if (link) box.querySelector('header').append(tool('map', 'Haritada göster', () => { box.close(); go('harita', link.mapId, link.nodeId); }));
+  if (exists) box.querySelector('header').append(tool('delete', 'Görevi sil', () => { box.close(); attempt(() => post('task/delete', { id: task.id })); }));
+  if (!exists) title.focus();
+  box.querySelector('form').addEventListener('submit', e => {
+    if (!title.value.trim()) { e.preventDefault(); return; }
+    const [hour, minute] = time.value.split(':').map(Number);
+    const data = new FormData(e.target);
+    const date = day.value ? fromIso(day.value) : null;
+    saveTask({
+      ...task, title: title.value, notes: notes.value, day: date, reminderMinute: time.value && date != null ? hour * 60 + minute : null,
+      priority: data.get('priority'), status: data.get('status'),
+    });
+  });
+}
+
+// ---- Screens. Each has `el`, and may have `update()` for new data and `close()`.
+
+const header = (title, ...actions) => h('header', { class: 'top' }, h('h1', null, title), h('div', { class: 'actions' }, actions));
+const empty = (title, hint) => h('div', { class: 'empty' }, h('h2', null, title), h('p', null, hint));
+
+function todayScreen(dayText) {
+  const day = (dayText && fromIso(dayText)) ?? today();
+  const now = today();
+  const name = { [now]: 'Bugün', [now + 1]: 'Yarın', [now - 1]: 'Dün' }[day];
+  const list = h('div', { class: 'scroll' });
+  const ring = h('div', { class: 'day' });
+  const input = h('input', { type: 'text', placeholder: 'Görev ekle', 'aria-label': 'Görev ekle', maxlength: 5000 });
+  const page = new PageView('journal-' + day);
+  const update = () => {
+    const mine = store.tasks.filter(t => t.day === day).sort((a, b) => (a.status === 'DONE') - (b.status === 'DONE'));
+    const overdue = day === now ? store.tasks.filter(late) : [];
+    const left = mine.filter(t => t.status !== 'DONE').length;
+    ring.replaceChildren(
+      hud(mine.length ? (mine.length - left) / mine.length : 0, h('b', null, format(day, { day: 'numeric' })), h('span', null, format(day, { month: 'short' }))),
+      h('div', null,
+        h('strong', null, mine.length === 0 ? 'Bu güne görev yok' : left === 0 ? 'Hepsi bitti' : `${left} görev kaldı`),
+        mine.length > 0 && h('span', null, `${mine.length} görevin ${mine.length - left} tanesi bitti`)));
+    list.replaceChildren(
+      ...(overdue.length ? [h('h3', { class: 'late' }, 'Geciken'), ...overdue.map(t => taskRow(t, true))] : []),
+      ...(overdue.length && mine.length ? [h('h3', null, name ?? 'Bu gün')] : []), ...mine.map(t => taskRow(t, false)));
+  };
+  const el = h('section', { class: 'screen' },
+    header(long(day) + (format(day, { year: 'numeric' }) === format(now, { year: 'numeric' }) ? '' : ' ' + format(day, { year: 'numeric' })),
+      name && h('span', { class: 'tag' }, name), day !== now && button('Bugüne dön', () => go('bugun'), 'quiet'),
+      tool('left', 'Önceki gün', () => go('bugun', iso(day - 1))), tool('right', 'Sonraki gün', () => go('bugun', iso(day + 1)))),
+    h('div', { class: 'split' },
+      h('aside', { class: 'glass tasks' }, ring, list,
+        h('form', {
+          class: 'quick', onsubmit: e => {
+            e.preventDefault();
+            const title = input.value.trim();
+            if (title) { input.value = ''; saveTask({ title, day }); }
+          },
+        }, input, h('button', { class: 'tool', 'aria-label': 'Görevi ekle' }, icon('add')))),
+      page.el));
+  update();
+  return { el, update, close: () => page.close(), changed: message => page.changed(message) };
+}
+
+function planScreen(view = 'hafta', at) {
+  const anchor = (at && fromIso(at)) ?? today();
+  const now = today();
+  const body = h('div', { class: 'plan ' + view });
+  const week = Array.from({ length: 7 }, (_, i) => monday(anchor) + i);
+  const [year, month] = iso(anchor).split('-').map(Number);
+  const first = Date.UTC(year, month - 1, 1) / 864e5;
+  const last = Date.UTC(year, month, 0) / 864e5;
+  const title = view === 'hafta' ? `${short(week[0])} – ${short(week[6])}` : view === 'ay' ? format(anchor, { month: 'long', year: 'numeric' }) : 'Pano';
+  const step = by => go('plan', view, iso(view === 'hafta' ? anchor + 7 * by : by < 0 ? first - 1 : last + 1));
+
+  const drawWeek = () => week.map(day => {
+    const mine = store.tasks.filter(t => t.day === day).sort((a, b) => (a.status === 'DONE') - (b.status === 'DONE'));
+    const done = mine.filter(t => t.status === 'DONE').length;
+    return dropTarget(h('div', { class: 'glass column' + (day === now ? ' now' : '') },
+      h('button', { type: 'button', class: 'dayhead', onclick: () => go('bugun', iso(day)) },
+        h('span', null, format(day, { weekday: 'short' })), h('b', null, format(day, { day: 'numeric' })),
+        h('i', { class: 'meter', style: { '--part': mine.length ? done / mine.length : 0 } })),
+      h('div', { class: 'scroll' }, mine.map(t => taskCard(t, false))),
+      tool('add', `${long(day)} için görev ekle`, () => editTask({ day }))), { day });
+  });
+  const drawMonth = () => {
+    const start = monday(first);
+    const days = Array.from({ length: monday(last) + 7 - start }, (_, i) => start + i);
+    return [
+      days.slice(0, 7).map(d => h('span', { class: 'weekday' }, format(d, { weekday: 'short' }))),
+      days.map(day => {
+        const mine = store.tasks.filter(t => t.day === day);
+        const open = mine.filter(t => t.status !== 'DONE').length;
+        return dropTarget(h('button', {
+          type: 'button', class: 'cell' + (day === now ? ' now' : '') + (day < first || day > last ? ' outside' : ''), 'aria-label': long(day),
+          style: { '--heat': Math.min(open, 5) / 5 }, onclick: () => go('bugun', iso(day)),
+        }, h('b', null, format(day, { day: 'numeric' })),
+        mine.slice(0, mine.length > 3 ? 2 : 3).map(t => h('span', { class: 'chip' + (t.status === 'DONE' ? ' done' : ''), style: tint(taskColor(t)) }, t.title)),
+        mine.length > 3 && h('small', null, `+${mine.length - 2}`)), { day });
+      }),
+    ];
+  };
+  const drawBoard = () => Object.entries(STATUS).map(([status, label]) => {
+    const mine = store.tasks.filter(t => t.status === status);
+    return dropTarget(h('div', { class: 'glass column lane', style: tint(STATUS_COLOR[status]) },
+      h('div', { class: 'lanehead' }, h('span', null, label), h('b', null, mine.length)),
+      h('div', { class: 'scroll' }, mine.map(t => taskCard(t, true))),
+      button('Görev ekle', () => editTask({ status }), 'quiet', 'add')), { status });
+  });
+  const update = () => {
+    // Keeps each list where it was scrolled to.
+    const tops = [...body.querySelectorAll('.scroll')].map(e => e.scrollTop);
+    body.replaceChildren(...(view === 'hafta' ? drawWeek() : view === 'ay' ? drawMonth().flat() : drawBoard()));
+    body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = tops[i] ?? 0; });
+  };
+  const el = h('section', { class: 'screen' },
+    header(title,
+      h('nav', { class: 'segments' }, [['hafta', 'Hafta'], ['ay', 'Ay'], ['pano', 'Pano']].map(([key, label]) =>
+        h('button', { type: 'button', 'aria-pressed': key === view, onclick: () => go('plan', key, at) }, label))),
+      view !== 'pano' && [button('Bugün', () => go('plan', view), 'quiet'), tool('left', 'Önceki', () => step(-1)), tool('right', 'Sonraki', () => step(1))],
+      button('Görev', () => editTask({}), 'main', 'add')),
+    body);
+  update();
+  return { el, update };
+}
+
+function thumbnail(nodes) {
+  if (!nodes.length) return null;
+  const left = Math.min(...nodes.map(n => n.x)) - 60, right = Math.max(...nodes.map(n => n.x)) + 60;
+  const top = Math.min(...nodes.map(n => n.y)) - 27, bottom = Math.max(...nodes.map(n => n.y)) + 27;
+  return s('svg', { viewBox: `${left} ${top} ${right - left} ${bottom - top}`, class: 'thumb', 'aria-hidden': 'true' },
+    nodes.map(n => {
+      const p = nodes[n.parent];
+      if (!p) return null;
+      const bend = (n.x - p.x) / 2;
+      return s('path', { d: `M${p.x} ${p.y}C${p.x + bend} ${p.y} ${n.x - bend} ${n.y} ${n.x} ${n.y}`, stroke: NEON[n.color % 8], fill: 'none', 'stroke-width': 4 });
+    }),
+    nodes.map(n => s('rect', { x: n.x - 50, y: n.y - 17, width: 100, height: 34, rx: 17, class: n.parent < 0 ? 'root' : '', fill: `url(#branch${n.color % 8})` })));
+}
+
+function mapGrid() {
+  const grid = h('div', { class: 'grid maps scroll' });
+  const file = h('input', {
+    type: 'file', multiple: true, hidden: true, onchange: async () => {
+      let failed = false;
+      for (const f of [...file.files].reverse()) try { await send('map/import', f); } catch { failed = true; }
+      file.value = '';
+      if (failed) dialog('Dosya eklenemedi', h('p', null, 'Harita dosyası (.mm) ya da içinde harita dosyaları olan bir .zip seçin. Mevcut haritalarınız değişmedi.'), cancel('Tamam'));
+    },
+  });
+  const update = () => grid.replaceChildren(...(store.maps.length ? store.maps.map(map => h('article', { class: 'glass map' },
+    h('button', { type: 'button', class: 'cardface', onclick: () => go('harita', map.id) }, thumbnail(map.nodes), h('span', null, map.title)),
+    tool('delete', `${map.title} haritasını sil`, () => confirm('Harita silinsin mi?', `"${map.title}" kalıcı olarak silinir. Dallardan oluşan görev ve notlar kalır.`, 'Sil',
+      () => attempt(() => post('map/delete', { id: map.id })))))) : [empty('Henüz harita yok', 'Ortaya bir konu yazın, dallara ayırın; dalları göreve ya da nota çevirin.')]));
+  update();
+  return {
+    update, el: h('section', { class: 'screen' }, header('Haritalar', file, button('Dosyadan ekle', () => file.click(), 'quiet'),
+      button('Yeni harita', () => askName('Yeni harita', '', 'Oluştur', title => attempt(async () => go('harita', (await post('map/new', { title })).id))), 'main', 'add')), grid),
+  };
+}
+
+function mapScreen(id, focus) {
+  if (!id) return mapGrid();
+  const view = new MapView(id, focus, {
+    back: () => go('harita'),
+    openTask: async taskId => {
+      // A task just made from a branch may be ahead of the list.
+      if (!store.tasks.some(t => t.id === taskId)) await load('tasks');
+      const task = store.tasks.find(t => t.id === taskId);
+      if (task) editTask(task);
+    },
+    openPage: async pageId => {
+      if (!store.pages.some(p => p.id === pageId)) await load('notes');
+      const page = store.pages.find(p => p.id === pageId);
+      if (page) go('notlar', page.notebookId, page.id);
+    },
+  });
+  return { el: view.el, close: () => view.close(), changed: message => view.changed(message) };
+}
+
+function notebookGrid() {
+  const grid = h('div', { class: 'grid books scroll' });
+  const update = () => grid.replaceChildren(...(store.notebooks.length ? store.notebooks.map(book => {
+    const count = store.pages.filter(p => p.notebookId === book.id).length;
+    return h('button', { type: 'button', class: 'book', style: tint(book.color % 8), onclick: () => go('notlar', book.id) },
+      h('span', { class: 'emblem' }, shape((mapIcons[book.icon] ?? mapIcons.book).path)), h('strong', null, book.title), h('small', null, `${count} sayfa`));
+  }) : [empty('Henüz defter yok', 'Yeni defter ile bir konu açın; sayfalarına yazabilir ve çizebilirsiniz.')]));
+  update();
+  return {
+    update, el: h('section', { class: 'screen' }, header('Notlar',
+      button('Yeni defter', () => askName('Yeni defter', '', 'Oluştur', title => attempt(async () => {
+        const page = await post('notebook/new', { title });
+        await load('notes');
+        go('notlar', page.notebookId, page.id);
+      })), 'main', 'add')), grid),
+  };
+}
+
+function notesScreen(bookId, pageId) {
+  const book = store.notebooks.find(b => b.id === bookId);
+  if (!book) return notebookGrid();
+  const pages = () => store.pages.filter(p => p.notebookId === bookId);
+  const id = pages().some(p => p.id === pageId) ? pageId : pages()[0]?.id;
+  const page = id && new PageView(id, true);
+  const link = () => store.links.find(l => l.target === id);
+  const toMap = tool('map', 'Haritada göster', () => go('harita', link().mapId, link().nodeId));
+  const title = h('span');
+  const list = h('div', { class: 'scroll' });
+  const update = () => {
+    // Deleted elsewhere: leave.
+    const current = store.notebooks.find(b => b.id === bookId);
+    if (!current || id && !pages().some(p => p.id === id)) { show(); return; }
+    title.textContent = current.title;
+    toMap.hidden = !link();
+    list.replaceChildren(...pages().map(p => h('button', {
+      type: 'button', class: 'leaf', 'aria-current': p.id === id && 'page', onclick: () => go('notlar', bookId, p.id),
+    }, p.label)));
+  };
+  if (page) page.tools.append(
+    toMap,
+    tool('delete', 'Sayfayı sil', () => confirm('Sayfa silinsin mi?', 'Sayfadaki yazı ve çizimler kalıcı olarak silinir.', 'Sil', () => attempt(async () => {
+      page.discard();
+      await post('page/delete', { id });
+    }))));
+  const el = h('section', { class: 'screen', style: tint(book.color % 8) },
+    header(title,
+      tool('edit', 'Defterin adını değiştir', () => askName('Defterin adı', title.textContent, 'Kaydet', name => attempt(() => post('notebook/rename', { id: bookId, title: name })))),
+      tool('delete', 'Defteri sil', () => confirm('Defter silinsin mi?', `"${title.textContent}" ve içindeki ${pages().length} sayfa kalıcı olarak silinir.`, 'Sil', () => attempt(async () => {
+        page?.discard();
+        await post('notebook/delete', { id: bookId });
+        go('notlar');
+      })))),
+    h('div', { class: 'split narrow' },
+      h('aside', { class: 'glass leaves' }, list, button('Sayfa ekle', () => attempt(async () => {
+        const made = await post('page/new', { id: bookId });
+        await load('notes');
+        go('notlar', bookId, made.id);
+      }), 'quiet', 'add')),
+      page ? page.el : empty('Bu defter boş', 'Sayfa ekle ile başlayın.')));
+  el.querySelector('.top').prepend(tool('back', 'Defterlere dön', () => go('notlar')));
+  update();
+  return { el, update, close: () => page?.close(), changed: message => page?.changed(message) };
+}
+
+// ---- The frame around them
+
+const SECTIONS = { bugun: ['Bugün', 'today', todayScreen], harita: ['Harita', 'map', mapScreen], plan: ['Plan', 'plan', planScreen], notlar: ['Notlar', 'notes', notesScreen] };
+let screen = null;
+let frame = null;
+let events = null;
+
+function show() {
+  if (!frame) return;
+  const [name, ...rest] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const key = SECTIONS[name] ? name : 'bugun';
+  screen?.close?.();
+  screen = SECTIONS[key][2](...rest.map(r => r || undefined));
+  frame.main.replaceChildren(screen.el);
+  frame.links.forEach((link, k) => k === key ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current'));
+}
+
+async function load(kind) {
+  if (kind === 'tasks') store.tasks = await get('tasks');
+  if (kind === 'maps') ({ maps: store.maps, links: store.links } = await get('maps'));
+  if (kind === 'notes') ({ notebooks: store.notebooks, pages: store.pages } = await get('notes'));
+}
+
+function theme(next) {
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('theme', next);
+}
+
+async function enter() {
+  try { await Promise.all(['tasks', 'maps', 'notes'].map(load)); } catch { return; }
+  document.querySelector('.login')?.remove();
+  const links = new Map(Object.entries(SECTIONS).map(([key, [label, name]]) => [key, h('a', { href: '#/' + key }, h('span', { class: 'pill' }, icon(name)), label)]));
+  const swap = () => document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  const themeButton = tool(swap(), 'Açık ya da koyu görünüm', () => { theme(swap()); themeButton.replaceChildren(icon(swap())); });
+  frame = { main: h('main'), links };
+  frame.el = h('div', { class: 'frame' },
+    h('nav', { class: 'rail' }, [...links.values()], h('span', { class: 'space' }), themeButton,
+      h('a', { class: 'tool', href: 'api/backup', download: 'ajanda-yedek.json', title: 'Yedek indir', 'aria-label': 'Yedek indir' }, icon('download')),
+      tool('logout', 'Bağlantıyı kes', () => confirm('Bağlantı kesilsin mi?', 'Bu tarayıcıdan yeniden girmek için tabletteki kod gerekir.', 'Kes', async () => {
+        await attempt(() => post('logout', {}));
+        signedOut();
+      }))),
+    frame.main);
+  document.body.append(frame.el);
+  show();
+  listen();
+}
+
+function listen() {
+  events?.close();
+  events = new EventSource('api/events');
+  let lost = false;
+  const waiting = {};
+  events.onmessage = async ({ data }) => {
+    if (lost) { lost = false; banner(null); screen?.changed?.('again'); }
+    if (data === 'beat') return;
+    if (/^(map|page) /.test(data)) { screen?.changed?.(data); return; }
+    if (waiting[data]) { waiting[data] = 'again'; return; }
+    do { // Changes arriving during a load make one more.
+      waiting[data] = 'now';
+      try { await load(data); } catch { break; }
+      screen?.update?.();
+    } while (waiting[data] === 'again');
+    waiting[data] = null;
+  };
+  events.onerror = () => {
+    lost = true;
+    banner('Tablete ulaşılamıyor. Ajanda\'da web bağlantısının açık olduğuna bakın; bağlanınca kendiliğinden sürer.');
+    // A refusal ends the stream for good, unlike a lost connection.
+    if (events.readyState === EventSource.CLOSED) setTimeout(() => get('tasks').then(listen, () => {}), 3000);
+  };
+}
+
+function signedOut() {
+  events?.close();
+  screen?.close?.();
+  screen = null;
+  frame?.el.remove();
+  frame = null;
+  banner(null);
+  document.querySelectorAll('dialog').forEach(d => d.close());
+  if (document.querySelector('.login')) return;
+  const code = h('input', {
+    type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '000 000', 'aria-label': 'Tabletteki 6 haneli kod', required: true, autofocus: true,
+  });
+  const note = h('p', { class: 'late', role: 'alert' });
+  const button = h('button', { class: 'button main' }, 'Bağlan');
+  document.body.append(h('div', { class: 'login' }, h('form', {
+    class: 'glass', onsubmit: async e => {
+      e.preventDefault();
+      button.disabled = true;
+      note.textContent = '';
+      try { await post('login', { code: code.value }); await enter(); } catch (error) {
+        note.textContent = error.status === 403 ? 'Kod doğru değil. Tablette şu an görünen kodu yazın.' : 'Tablete ulaşılamadı. Yeniden deneyin.';
+        code.select();
+      }
+      button.disabled = false;
+    },
+  }, hud(.72, icon('map')), h('h1', null, 'Ajanda'), h('p', null, 'Tablette Web bağlantısı ekranında görünen kodu yazın.'), code, button, note)));
+  code.focus();
+}
+
+theme(localStorage.getItem('theme') ?? 'dark');
+document.body.append(s('svg', { width: 0, height: 0, class: 'defs', 'aria-hidden': 'true' }, s('defs', null, COLORS.map((c, i) =>
+  s('linearGradient', { id: 'branch' + i, x1: 0, y1: 0, x2: 1, y2: 1 }, s('stop', { offset: 0, 'stop-color': c }), s('stop', { offset: 1, 'stop-color': ENDS[i] }))))));
+net.onSignedOut = signedOut;
+addEventListener('hashchange', show);
+enter();

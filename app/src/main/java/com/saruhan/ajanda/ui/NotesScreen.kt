@@ -9,21 +9,26 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -43,8 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -76,7 +87,7 @@ private fun NotebookGrid(books: List<Notebook>, pages: List<Page>, repo: Reposit
         if (books.isEmpty()) EmptyState(
             "Henüz defter yok", "Yeni defter ile bir konu açın; sayfalarına yazabilir ve çizebilirsiniz.", Modifier.fillMaxSize(),
         ) else LazyVerticalGrid(
-            GridCells.Adaptive(180.dp), contentPadding = PaddingValues(24.dp, 8.dp, 24.dp, 24.dp),
+            GridCells.Adaptive(150.dp), contentPadding = PaddingValues(24.dp, 8.dp, 24.dp, 24.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             items(books, { it.id }) { book -> Cover(book, pages.count { it.notebookId == book.id }) { nav.openPage(book.id, null) } }
@@ -93,18 +104,32 @@ private fun NotebookGrid(books: List<Notebook>, pages: List<Page>, repo: Reposit
 
 @Composable
 private fun Cover(book: Notebook, count: Int, onOpen: () -> Unit) {
-    val color = branchColor(book.color)
-    Row(
-        Modifier.height(224.dp).clip(RoundedCornerShape(6.dp, 18.dp, 18.dp, 6.dp)).background(color).clickable(onClick = onOpen),
+    val light = neon(book.color)
+    val shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+    val icon = MapIcons.find { it.key == suggestedIcon(book.title) }?.image ?: Icons.AutoMirrored.Rounded.MenuBook
+    Column(
+        Modifier.glow(light, 20.dp).fillMaxWidth().aspectRatio(.75f).clip(shape)
+            .background(Brush.linearGradient(listOf(branchColor(book.color), branchEnd(book.color)))).clickable(onClick = onOpen)
+            .drawBehind {
+                // Waves of light from the corner, and the spine.
+                val corner = Offset(size.width, 0f)
+                for (i in 1..14) drawCircle(Color.White.copy(alpha = .11f), i * 22.dp.toPx(), corner, style = Stroke(1.dp.toPx()))
+                drawRect(Color.Black.copy(alpha = .3f), size = Size(14.dp.toPx(), size.height))
+                drawRect(light, Offset(14.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+            }.padding(start = 32.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
     ) {
-        Box(Modifier.width(14.dp).fillMaxHeight().background(Color.Black.copy(alpha = .18f)))
-        Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.SpaceBetween) {
-            Text(
-                book.title, color = Color.White, style = MaterialTheme.typography.titleLarge,
-                maxLines = 4, overflow = TextOverflow.Ellipsis,
-            )
-            Text("$count sayfa", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelLarge)
-        }
+        Box(
+            Modifier.size(56.dp).background(Color.White.copy(alpha = .16f), CircleShape).drawBehind {
+                drawCircle(
+                    Color.White.copy(alpha = .75f), size.width / 2,
+                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+                )
+            },
+            Alignment.Center,
+        ) { Icon(icon, null, tint = onBranch) }
+        Spacer(Modifier.weight(1f))
+        Text(book.title, style = MaterialTheme.typography.titleLarge, color = onBranch, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Text("$count sayfa", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = onBranch)
     }
 }
 
@@ -138,11 +163,11 @@ private fun NotebookView(
         BoxWithConstraints(Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             val wide = maxWidth > 640.dp
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
-                PageList(pages, nav, addPage, Modifier.width(if (wide) 220.dp else 96.dp).fillMaxHeight())
+                PageList(pages, nav, book.color, addPage, Modifier.width(if (wide) 220.dp else 112.dp).fillMaxHeight())
                 if (current == null) {
                     if (pages.isEmpty()) EmptyState("Bu defter boş", "Sayfa ekle ile başlayın.", Modifier.weight(1f).fillMaxHeight())
                 } else Column(Modifier.weight(1f).fillMaxHeight()) {
-                    val state = rememberPageState(current, repo)
+                    val state = rememberPageState(current.id)
                     if (state != null && state.page.id == current.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PageTitle(state, Modifier.weight(1f))
@@ -173,21 +198,24 @@ private fun NotebookView(
     }
 }
 
-private fun Page.label(index: Int) =
+internal fun Page.label(index: Int) =
     title.ifBlank { text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "Sayfa ${index + 1}" }
 
 @Composable
-private fun PageList(pages: List<Page>, nav: Nav, onAdd: () -> Unit, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier) {
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun PageList(pages: List<Page>, nav: Nav, color: Int, onAdd: () -> Unit, modifier: Modifier) {
+    val light = neon(color)
+    Column(modifier.glass()) {
+        LazyColumn(Modifier.weight(1f).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(pages.size, { pages[it].id }) { i ->
                 val selected = pages[i].id == nav.pageId
                 Text(
                     pages[i].label(i),
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                        .background(if (selected) scheme.secondaryContainer else Color.Transparent)
-                        .clickable { nav.pageId = pages[i].id }.padding(12.dp),
+                        .then(
+                            if (selected) Modifier.background(Brush.horizontalGradient(listOf(light.copy(alpha = .3f), Color.Transparent)))
+                                .drawBehind { drawRect(light, size = Size(3.dp.toPx(), size.height)) } else Modifier,
+                        )
+                        .clickable { nav.pageId = pages[i].id }.padding(horizontal = 10.dp, vertical = 12.dp),
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -199,10 +227,10 @@ private fun PageList(pages: List<Page>, nav: Nav, onAdd: () -> Unit, modifier: M
 @Composable
 private fun PageTitle(state: PageState, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    var title by remember(state) { mutableStateOf(state.page.title) }
+    val title = state.page.title
     BasicTextField(
         title,
-        { title = it; state.update { page -> page.copy(title = it) } },
+        { state.update { page -> page.copy(title = it) } },
         modifier.padding(vertical = 8.dp).semantics { contentDescription = "Sayfa başlığı" },
         singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge.copy(color = scheme.onSurface),

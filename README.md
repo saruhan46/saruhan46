@@ -6,8 +6,20 @@ Android tabletler için zihin haritası, iş planı ve sayfalı not defterini bi
 - **Harita:** dal ekleme, sürükleme, renk, görsel, ışıklı hareketli çizgiler, daraltma, yakınlaştırma, geri alma. Bir dal göreve veya nota dönüşür ve ona bağlı kalır. **Dosyadan ekle** ile FreeMind, Freeplane ve Docear haritaları (`.mm`, ya da birkaçını içeren `.zip`) mevcutların yanına eklenir; dalların metni, yönü ve daraltılmış hâli alınır.
 - **Plan:** hafta, ay ve pano; tarih, öncelik, hatırlatma. Panoda kartı basılı tutup sürükleyin.
 - **Notlar:** defterler ve sayfalar; klavye ve kalem aynı sayfada; çizgili, kareli, noktalı veya düz kâğıt.
+- **Web:** aynı ağdaki bir bilgisayarın tarayıcısından haritalar, plan ve notlar üzerinde aynı işlemler.
 
 Kalem her zaman çizer, parmak kaydırır. Kaleminiz yoksa sayfadaki "Parmakla çiz" düğmesini açın; o zaman iki parmak kaydırır.
+
+## Web bağlantısı
+
+Soldaki çubukta **Web bağlantısı > Bağlantıyı aç** (telefonda **Ayarlar > Bilgisayardan bağlan**) bir adres ve altı haneli bir kod gösterir. Bilgisayarda bu adresi açıp kodu girin. Değişiklikler iki tarafta da anında görünür.
+
+- Sayfaları tabletin kendisi sunar; veriler başka bir sunucuya gitmez. Uygulamanın internet izni yalnızca bunun içindir.
+- Bilgisayar ile tablet aynı ağda olmalıdır. Trafik şifreli değildir (HTTP); yalnızca güvendiğiniz ağda açın.
+- Kod her girişten sonra değişir. Giriş yapan tarayıcı, **Tanınan tarayıcıları unut** denene kadar hatırlanır.
+- Bir saat hiçbir tarayıcı bağlı kalmazsa bağlantı kapanır. Yedek web'den indirilebilir, geri yükleme yalnızca tablettedir.
+
+## Yedek
 
 Veriler yalnızca tablettedir. **Ayarlar > Yedek al** ile dosyaya kaydedilir, **Geri yükle** ile geri alınır.
 

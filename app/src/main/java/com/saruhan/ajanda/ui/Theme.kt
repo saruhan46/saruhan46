@@ -52,6 +52,10 @@ private val Dark = darkColorScheme(
     inverseSurface = Color(0xFFE0E8E6), inverseOnSurface = Color(0xFF15211F),
 )
 
+/** Colour [index] for thin lines on the background: the light itself in the dark, the deeper colour by day. */
+@Composable
+fun accent(index: Int) = if (LocalDark.current) neon(index) else branchColor(index)
+
 val LocalDark = staticCompositionLocalOf { false }
 
 /** Colours of map branches and notebooks. All carry white text. */

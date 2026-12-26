@@ -22,13 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.saruhan.ajanda.data.Repository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit, onDismiss: () -> Unit) {
+fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit, onWeb: () -> Unit, onDismiss: () -> Unit) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
@@ -60,8 +60,12 @@ fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit,
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Choice("Tema", ThemeChoice.entries, settings.theme, { it.label }) { settings.theme = it }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Web bağlantısı", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onWeb) { Text("Bilgisayardan bağlan") }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Yedekleme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Verileriniz yalnızca bu tablette durur. Arada bir yedek alıp başka bir yerde saklayın.")
+                    Text("Verileriniz yalnızca bu cihazda durur. Arada bir yedek alıp başka bir yerde saklayın.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton({ export.launch("ajanda-${LocalDate.now()}.json") }) { Text("Yedek al") }
                         OutlinedButton({ import.launch(arrayOf("*/*")) }) { Text("Geri yükle") }

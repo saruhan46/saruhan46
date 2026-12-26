@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
-import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AccountTree
@@ -68,7 +67,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -82,22 +80,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.saruhan.ajanda.core.MapEditor
 import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.NodeSize
-import com.saruhan.ajanda.core.Notebook
-import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.PlacedNode
-import com.saruhan.ajanda.core.Task
-import com.saruhan.ajanda.core.UNPLACED
 import com.saruhan.ajanda.data.Repository
 import kotlinx.coroutines.launch
 
@@ -208,16 +199,11 @@ internal fun handleAt(p: PlacedNode, root: Boolean): Offset? =
 
 @Composable
 fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
-    val loaded = produceState<List<MapNode>?>(null) { value = repo.nodesOf(map.id) }.value ?: return
-    if (loaded.none { it.parentId == null }) return
-    val fonts = LocalFontFamilyResolver.current
-    val text = remember { NodeText(TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, 0), loaded.first { it.parentId == null }.id) }
-    val editor = remember {
-        val before = MapEditor(loaded, text::plainSize)
-        // A tidy map from before branches had pictures is laid out again to make room for them.
-        MapEditor(if (before.isTidy) before.nodes.map { if (it.parentId == null) it else it.copy(x = if (it.x < 0) -UNPLACED else UNPLACED, y = 0f) } else loaded, text::size)
-    }
-    var placed by remember { mutableStateOf(editor.placed()) }
+    val editors = LocalEditors.current
+    val session = produceState<MapSession?>(null) { value = editors.maps.open(map.id) }.value ?: return
+    val editor = session.editor
+    val text = session.text
+    val placed by session::placed
     var selected by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Naming?>(null) }
     var picturing by remember { mutableStateOf<String?>(null) }
@@ -226,18 +212,9 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
     val scope = rememberCoroutineScope()
     val tasks by repo.tasks.collectAsStateWithLifecycle(emptyList())
     val pages by repo.pages.collectAsStateWithLifecycle(emptyList())
-    val notebooks by repo.notebooks.collectAsStateWithLifecycle(emptyList())
     val unit = LocalDensity.current.density
 
-    fun refresh() {
-        placed = editor.placed()
-        if (selected != null && placed.none { it.node.id == selected }) selected = null
-    }
-    fun change(edit: () -> Unit) {
-        edit()
-        refresh()
-        repo.saveMap(map.copy(title = editor.root.text, updatedAt = System.currentTimeMillis()), editor.nodes)
-    }
+    fun change(edit: () -> Unit) = session.change(edit)
     /** Folds or unfolds a branch in place while the rest of the map makes room, then shows what it opened. */
     fun toggle(id: String) {
         val old = placed
@@ -258,7 +235,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
         val name = done.value.text.trim()
         when {
             name.isNotEmpty() -> change { editor.setText(done.id, name, amend = done.isNew) }
-            done.isNew -> { editor.cancelLast(); refresh() }
+            done.isNew -> { editor.abandon(done.id); session.refresh() }
         }
     }
     fun name(id: String, isNew: Boolean) {
@@ -269,11 +246,13 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
     fun add(create: () -> String) {
         finishNaming()
         val id = create()
-        refresh()
+        session.refresh()
         name(id, true)
     }
     val back = { finishNaming(); nav.mapId = null }
     BackHandler { if (naming != null) finishNaming() else if (selected != null) selected = null else back() }
+
+    LaunchedEffect(placed) { if (placed.none { it.node.id == selected }) selected = null }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -297,13 +276,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
                 view.fit(placed, size, unit)
                 nav.focusNodeId?.let { id ->
                     nav.focusNodeId = null
-                    // The branch may sit inside a collapsed one.
-                    var parent = editor.node(id)?.parentId
-                    while (parent != null) {
-                        val node = editor.node(parent) ?: break
-                        if (node.collapsed) change { editor.toggle(node.id) }
-                        parent = node.parentId
-                    }
+                    session.reveal(id)
                     selected = id.takeIf { editor.node(it) != null }
                     placed.find { it.node.id == id }?.let { view.zoom = unit; view.centre(it, size) }
                 }
@@ -412,23 +385,12 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
                 onToggle = { toggle(node.id) },
                 onTask = {
                     finishNaming()
-                    if (openTask(node.taskId) == null) {
-                        val task = Task(title = editor.node(node.id)!!.text)
-                        repo.save(task)
-                        change { editor.setLink(node.id, task.id, node.pageId) }
-                        nav.editing = task
-                    }
+                    if (openTask(node.taskId) == null) nav.editing = session.makeTask(node.id)
                 },
                 onPage = {
                     finishNaming()
-                    if (openPage(node.pageId) == null) {
-                        // Notes made from a map gather in a notebook named after it.
-                        val book = notebooks.find { it.title == editor.root.text }
-                            ?: Notebook(title = editor.root.text, color = notebooks.size % BranchColors.size).also(repo::save)
-                        val page = Page(notebookId = book.id, title = editor.node(node.id)!!.text)
-                        repo.save(page)
-                        change { editor.setLink(node.id, node.taskId, page.id) }
-                        nav.openPage(book.id, page.id)
+                    if (openPage(node.pageId) == null) scope.launch {
+                        session.makePage(node.id)?.let { nav.openPage(it.notebookId!!, it.id) }
                     }
                 },
                 onDelete = { finishNaming(); change { editor.delete(node.id) } },

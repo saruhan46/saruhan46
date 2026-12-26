@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Flag
@@ -40,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.saruhan.ajanda.core.Priority
 import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
@@ -60,16 +64,29 @@ import java.time.LocalDate
 
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        actions()
+    Column(modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)) {
+        Layout({
+            Text(
+                title, style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(16.sp, MaterialTheme.typography.headlineMedium.fontSize),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }, Modifier.padding(bottom = 8.dp)) { (name, buttons), limits ->
+            // On a phone the buttons go below a title they would leave no room for.
+            val loose = limits.copy(minWidth = 0, minHeight = 0)
+            val right = buttons.measure(loose)
+            val gap = if (right.width > 0) 8.dp.roundToPx() else 0
+            val beside = limits.maxWidth - right.width - gap
+            val stacked = beside < 150.dp.roundToPx()
+            val left = name.measure(loose.copy(maxWidth = if (stacked) limits.maxWidth else beside))
+            val height = if (stacked) left.height + right.height else maxOf(left.height, right.height)
+            layout(limits.maxWidth, height) {
+                left.placeRelative(0, if (stacked) 0 else (height - left.height) / 2)
+                right.placeRelative(limits.maxWidth - right.width, if (stacked) left.height else (height - right.height) / 2)
+            }
+        }
+        LightLine()
     }
 }
 
@@ -139,19 +156,18 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () ->
 }
 
 @Composable
-fun DoneCircle(done: Boolean, onToggle: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+fun DoneCircle(done: Boolean, color: Int, onToggle: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Checkbox, onClick = onToggle)
             .semantics { contentDescription = if (done) "Bitti işaretini kaldır" else "Bitti olarak işaretle" },
         Alignment.Center,
     ) {
         if (done) {
-            Box(Modifier.size(22.dp).background(scheme.primary, CircleShape), Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = scheme.onPrimary)
+            Box(Modifier.glow(neon(color), 11.dp, 5.dp).size(22.dp).background(branchColor(color), CircleShape), Alignment.Center) {
+                Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = onBranch)
             }
         } else {
-            Box(Modifier.size(22.dp).border(2.dp, scheme.outline, CircleShape))
+            Box(Modifier.size(22.dp).border(2.dp, accent(color), CircleShape))
         }
     }
 }
@@ -163,10 +179,10 @@ fun TaskRow(task: Task, showDate: Boolean, onToggle: () -> Unit, onOpen: () -> U
     val scheme = MaterialTheme.colorScheme
     val done = task.status == Status.DONE
     Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onOpen).padding(end = 12.dp),
+        modifier.fillMaxWidth().taskLight(task, 14.dp, framed = false).clickable(onClick = onOpen).padding(start = 6.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DoneCircle(done, onToggle)
+        DoneCircle(done, glowOf(task), onToggle)
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
                 task.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -185,7 +201,7 @@ fun TaskMeta(task: Task, showDate: Boolean) {
     val late = day != null && day < LocalDate.now() && task.status != Status.DONE
     val hasDate = showDate && day != null
     if (!hasDate && task.reminderMinute == null && task.priority != Priority.HIGH) return
-    Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (task.priority == Priority.HIGH) {
             Icon(Icons.Rounded.Flag, "Yüksek öncelik", Modifier.size(16.dp), tint = scheme.tertiary)
         }

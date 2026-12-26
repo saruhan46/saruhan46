@@ -45,6 +45,7 @@ interface AjandaDao {
 
     @Query("SELECT * FROM mind_map ORDER BY updatedAt DESC") fun maps(): Flow<List<MindMap>>
     @Query("SELECT * FROM mind_map") suspend fun allMaps(): List<MindMap>
+    @Query("SELECT * FROM mind_map WHERE id = :id") suspend fun map(id: String): MindMap?
     @Upsert suspend fun putMap(map: MindMap)
     @Query("DELETE FROM mind_map WHERE id = :id") suspend fun removeMap(id: String)
     @Query("SELECT * FROM map_node") fun nodes(): Flow<List<MapNode>>

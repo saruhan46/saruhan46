@@ -76,6 +76,7 @@ class Repository(
         return maps.size
     }
 
+    suspend fun map(id: String): MindMap? = inOrder { dao.map(id) }
     fun saveMap(map: MindMap, nodes: List<MapNode>) = write { dao.saveMap(map, nodes) }
     fun deleteMap(id: String) = write { dao.deleteMap(id) }
     suspend fun nodesOf(mapId: String): List<MapNode> = inOrder { dao.nodesOf(mapId) }

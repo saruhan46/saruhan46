@@ -81,22 +81,36 @@ abstract class Screens(private val name: String, private val theme: ThemeChoice)
     @Test fun all() {
         app.settings.theme = theme
         seed()
-        until("Market alışverişi"); rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("page")).fetchSemanticsNodes().isNotEmpty() }
+        until("2 görev kaldı")
+        if (name == "telefon") {
+            // No room for it below; it is in the settings.
+            rule.onNodeWithText("Ayarlar").performClick(); until("Bilgisayardan bağlan"); shot("0-ayarlar")
+            rule.onNodeWithText("Bilgisayardan bağlan").performClick()
+        } else rule.onNodeWithContentDescription("Web bağlantısı").performClick()
+        until("Bağlantıyı aç"); app.web.start(); until("Şu an bağlı pencere yok"); shot("0-web"); app.web.stop()
+        rule.onNodeWithText("Tamam").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("page")).fetchSemanticsNodes().isNotEmpty() }
         shot("1-bugun")
-        rule.onAllNodesWithText("Market alışverişi")[0].performClick(); until("Kaydet"); shot("2-gorev")
-        rule.onNodeWithText("Vazgeç").performClick()
+        // Under Robolectric any text field in a Material dialog never settles on a screen this narrow, so not there.
+        val dialogs = name != "telefon"
+        if (dialogs) {
+            rule.onAllNodesWithText("Market alışverişi")[0].performClick(); until("Kaydet"); shot("2-gorev")
+            rule.onNodeWithText("Vazgeç").performClick()
+        }
         rule.onNodeWithText("Harita").performClick(); until("Tatil planı"); shot("3-haritalar")
         rule.onNodeWithText("Yeni ürün lansmanı").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("map")).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         shot("4-harita")
-        rule.onNodeWithText("Bugün").performClick(); until("Geciken")
+        rule.onNodeWithText("Bugün").performClick(); until("2 görev kaldı")
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("page")).fetchSemanticsNodes().isNotEmpty() }
         shot("1-bugun")
-        rule.onAllNodesWithText("Teklif dosyasını gönder")[0].performClick(); until("Kaydet")
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Haritada göster").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("Haritada göster").performClick(); until("Göreve git")
-        rule.onNodeWithText("Alt dal").performClick(); shot("5-dal")
+        if (dialogs) {
+            rule.onAllNodesWithText("Teklif dosyasını gönder")[0].performClick(); until("Kaydet")
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Haritada göster").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription("Haritada göster").performClick(); until("Göreve git")
+            rule.onNodeWithText("Alt dal").performClick(); shot("5-dal")
+        }
         rule.onNodeWithText("Plan").performClick(); until("Hafta"); shot("6-hafta")
         rule.onNodeWithText("Ay").performClick(); shot("7-ay")
         rule.onNodeWithText("Pano").performClick(); shot("8-pano")
@@ -110,3 +124,6 @@ class LandscapeLight : Screens("yatay", ThemeChoice.LIGHT)
 
 @Config(qualifiers = "tr-w711dp-h1067dp-port-xhdpi")
 class PortraitDark : Screens("dikey", ThemeChoice.DARK)
+
+@Config(qualifiers = "tr-w393dp-h851dp-port-xxhdpi")
+class PhoneDark : Screens("telefon", ThemeChoice.DARK)

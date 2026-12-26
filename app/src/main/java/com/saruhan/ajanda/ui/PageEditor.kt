@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -66,6 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -111,7 +113,9 @@ private class Ink(val stroke: Stroke) {
 }
 
 @Stable
-class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository) {
+class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository, private val onChange: (PageState) -> Unit = {}) {
+    var revision = 0
+        private set
     var page by mutableStateOf(page)
         private set
     var strokes by mutableStateOf(strokes)
@@ -135,6 +139,12 @@ class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository)
         if (next == page) return
         page = next
         repo.save(next)
+        changed()
+    }
+
+    private fun changed() {
+        revision++
+        onChange(this)
     }
 
     private fun apply(change: InkChange) {
@@ -142,6 +152,7 @@ class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository)
         repo.changeInk(page, change)
         canUndo = history.canUndo
         canRedo = history.canRedo
+        changed()
     }
 
     fun undo() = history.undo()?.let(::apply)
@@ -154,16 +165,26 @@ class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository)
 
     fun finish(pen: PenState) {
         if (live.isEmpty()) return
-        val highlighter = pen.tool == InkTool.HIGHLIGHTER
-        val change = InkChange(
-            added = listOf(
-                Stroke(
-                    pageId = page.id, position = (strokes.lastOrNull()?.position ?: 0) + 1, color = pen.color,
-                    width = pen.width, highlighter = highlighter, points = encodePoints(live.toList()),
-                ),
-            ),
-        )
+        val points = encodePoints(live.toList())
         live.clear()
+        draw(points, pen.color, pen.width, pen.tool == InkTool.HIGHLIGHTER)
+    }
+
+    fun draw(points: String, color: Int, width: Float, highlighter: Boolean): Stroke {
+        val stroke = Stroke(
+            pageId = page.id, position = (strokes.lastOrNull()?.position ?: 0) + 1, color = color,
+            width = width, highlighter = highlighter, points = points,
+        )
+        val change = InkChange(added = listOf(stroke))
+        history.record(change)
+        apply(change)
+        return stroke
+    }
+
+    fun remove(ids: Set<String>) {
+        val gone = strokes.filter { it.id in ids }
+        if (gone.isEmpty()) return
+        val change = InkChange(removed = gone)
         history.record(change)
         apply(change)
     }
@@ -185,9 +206,10 @@ class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository)
 }
 
 @Composable
-fun rememberPageState(fallback: Page, repo: Repository): PageState? = produceState<PageState?>(null, fallback.id) {
-    value = PageState(repo.page(fallback.id) ?: fallback, repo.strokesOf(fallback.id), repo)
-}.value
+fun rememberPageState(id: String): PageState? {
+    val editors = LocalEditors.current
+    return produceState<PageState?>(null, id) { value = editors.pages.open(id) }.value
+}
 
 @Composable
 fun PageEditor(state: PageState, pen: PenState, settings: Settings, modifier: Modifier = Modifier) {
@@ -254,7 +276,8 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, mod
     val colors = inkColors()
     BoxWithConstraints(
         modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-            .background(scheme.surfaceContainerLowest).border(1.dp, scheme.outlineVariant, MaterialTheme.shapes.medium),
+            .background(scheme.surfaceContainerLowest)
+            .border(1.5.dp, Brush.linearGradient(listOf(neon(0), neon(2).copy(alpha = .35f), neon(4))), MaterialTheme.shapes.medium),
     ) {
         val unit = constraints.maxWidth / PAGE_WIDTH
         val viewport = constraints.maxHeight / unit
@@ -290,11 +313,13 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, mod
 @Composable
 private fun PageText(state: PageState, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    var value by remember(state) { mutableStateOf(TextFieldValue(state.page.text)) }
+    var typed by remember(state) { mutableStateOf(TextFieldValue(state.page.text)) }
+    // Text can also come from the web.
+    val value = if (typed.text == state.page.text) typed else TextFieldValue(state.page.text, TextRange(typed.selection.end.coerceAtMost(state.page.text.length)))
     BasicTextField(
         value,
         {
-            value = it
+            typed = it
             state.update { page -> page.copy(text = it.text) }
         },
         modifier.semantics { contentDescription = "Sayfa metni" },

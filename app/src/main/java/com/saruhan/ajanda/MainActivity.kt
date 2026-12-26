@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
             }
-            AppRoot(app.repository, app.settings)
+            AppRoot(app.repository, app.settings, app.editors, app.web)
         }
     }
 }

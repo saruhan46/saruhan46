@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WbSunny
@@ -22,8 +25,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,12 +41,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.saruhan.ajanda.core.Task
 import com.saruhan.ajanda.data.Repository
+import com.saruhan.ajanda.web.WebLink
 import java.time.LocalDate
 
 enum class Section(val label: String, val icon: ImageVector) {
@@ -83,19 +90,26 @@ class Nav {
 }
 
 @Composable
-fun AppRoot(repo: Repository, settings: Settings) {
+private fun SectionIcon(icon: ImageVector, selected: Boolean) = Box(
+    if (selected) Modifier.glow(neon(0), 16.dp, 7.dp).size(56.dp, 32.dp).background(Lit, CircleShape) else Modifier.size(56.dp, 32.dp),
+    Alignment.Center,
+) { Icon(icon, null, tint = if (selected) onBranch else LocalContentColor.current) }
+
+@Composable
+fun AppRoot(repo: Repository, settings: Settings, editors: Editors, web: WebLink) {
     AjandaTheme(settings.theme) {
         val nav = rememberSaveable(saver = Nav.Saver) { Nav() }
         val pen = remember { PenState() }
         var showSettings by remember { mutableStateOf(false) }
+        var showWeb by remember { mutableStateOf(false) }
         // Bumped after a restore, so open editors reload instead of showing replaced data.
         var generation by remember { mutableIntStateOf(0) }
         val scheme = MaterialTheme.colorScheme
 
         BackHandler(nav.section != Section.TODAY) { nav.section = Section.TODAY }
 
-        CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(scheme.background).safeDrawingPadding()) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, LocalEditors provides editors) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(scheme.background).aurora(LocalDark.current).safeDrawingPadding()) {
                 val content = @Composable { modifier: Modifier ->
                     Box(modifier) {
                         key(generation) {
@@ -109,28 +123,33 @@ fun AppRoot(repo: Repository, settings: Settings) {
                     }
                 }
                 if (maxWidth >= 600.dp) Row(Modifier.fillMaxSize()) {
-                    NavigationRail(containerColor = scheme.surfaceContainer) {
+                    NavigationRail(containerColor = Color.Transparent) {
                         Spacer(Modifier.padding(top = 8.dp))
                         Section.entries.forEach { s ->
                             NavigationRailItem(
-                                nav.section == s, { nav.section = s }, { Icon(s.icon, null) }, label = { Text(s.label) },
+                                nav.section == s, { nav.section = s }, { SectionIcon(s.icon, nav.section == s) }, label = { Text(s.label) },
+                                colors = NavigationRailItemDefaults.colors(indicatorColor = Color.Transparent),
                             )
                         }
                         Spacer(Modifier.weight(1f))
+                        IconButton({ showWeb = true }) {
+                            Icon(Icons.Rounded.Devices, "Web bağlantısı", tint = if (web.port != null) accent(0) else LocalContentColor.current)
+                        }
                         IconButton({ showSettings = true }) { Icon(Icons.Rounded.Settings, "Ayarlar") }
                         Spacer(Modifier.padding(top = 8.dp))
                     }
                     content(Modifier.weight(1f))
                 } else Column(Modifier.fillMaxSize()) {
                     content(Modifier.weight(1f))
-                    NavigationBar(containerColor = scheme.surfaceContainer) {
+                    NavigationBar(containerColor = Color.Transparent) {
                         Section.entries.forEach { s ->
                             NavigationBarItem(
-                                nav.section == s, { nav.section = s }, { Icon(s.icon, null) }, label = { Text(s.label) },
+                                nav.section == s, { nav.section = s }, { SectionIcon(s.icon, nav.section == s) }, label = { Text(s.label) },
+                                colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent),
                             )
                         }
                         NavigationBarItem(
-                            false, { showSettings = true }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Ayarlar") },
+                            false, { showSettings = true }, { SectionIcon(Icons.Rounded.Settings, false) }, label = { Text("Ayarlar") },
                         )
                     }
                 }
@@ -140,10 +159,13 @@ fun AppRoot(repo: Repository, settings: Settings) {
                 repo, settings,
                 onRestored = {
                     nav.mapId = null; nav.notebookId = null; nav.pageId = null
+                    editors.clear()
                     generation++
                 },
+                onWeb = { showSettings = false; showWeb = true },
                 onDismiss = { showSettings = false },
             )
+            if (showWeb) WebDialog(web) { showWeb = false }
         }
     }
 }

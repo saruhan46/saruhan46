@@ -144,9 +144,11 @@ class MapEditor(initial: List<MapNode>, private val sizeOf: (MapNode) -> NodeSiz
         if (amend) nodes = next else commit(next)
     }
 
-    /** Drops the last step entirely, for a new branch abandoned before it was named. */
-    fun cancelLast() {
-        if (canUndo) nodes = undoStack.removeLast()
+    /** Takes away a new branch abandoned before it was named, without leaving a step to undo. */
+    fun abandon(id: String) {
+        val before = undoStack.lastOrNull() ?: return
+        // Another edit, from the web, may have come after the branch was added.
+        if (before.none { it.id == id }) nodes = undoStack.removeLast() else delete(id)
     }
 
     fun setIcon(id: String, icon: String?) =
