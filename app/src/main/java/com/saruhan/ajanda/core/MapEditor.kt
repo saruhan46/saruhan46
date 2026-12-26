@@ -149,6 +149,9 @@ class MapEditor(initial: List<MapNode>, private val sizeOf: (MapNode) -> NodeSiz
         if (canUndo) nodes = undoStack.removeLast()
     }
 
+    fun setIcon(id: String, icon: String?) =
+        commit(keepingLayout(nodes) { list -> list.map { if (it.id == id) it.copy(icon = icon) else it } })
+
     /** Colours the whole branch, as its lines read as one. */
     fun setColor(id: String, color: Int) {
         val ids = subtree(id)
@@ -186,6 +189,12 @@ class MapEditor(initial: List<MapNode>, private val sizeOf: (MapNode) -> NodeSiz
         redoStack.indices.forEach { redoStack[it] = link(redoStack[it]) }
     }
 
+    /** Whether nobody has rearranged the map by hand. */
+    val isTidy get() = isTidy(nodes)
+
+    private fun isTidy(list: List<MapNode>) =
+        tidied(list).zip(list).all { (a, b) -> abs(a.x - b.x) < .5f && abs(a.y - b.y) < .5f }
+
     /** Lays the map out again as a balanced two-sided tree. */
     fun tidy() = commit(tidied(nodes))
 
@@ -194,7 +203,7 @@ class MapEditor(initial: List<MapNode>, private val sizeOf: (MapNode) -> NodeSiz
      * otherwise every branch keeps the place the user gave it.
      */
     private fun keepingLayout(list: List<MapNode>, edit: (List<MapNode>) -> List<MapNode>): List<MapNode> {
-        val auto = tidied(list).zip(list).all { (a, b) -> abs(a.x - b.x) < .5f && abs(a.y - b.y) < .5f }
+        val auto = isTidy(list)
         return edit(list).let { if (auto) tidied(it) else it }
     }
 

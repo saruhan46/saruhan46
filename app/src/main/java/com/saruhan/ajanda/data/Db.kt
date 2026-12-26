@@ -1,5 +1,6 @@
 package com.saruhan.ajanda.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -18,7 +19,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Database(
     entities = [Task::class, MindMap::class, MapNode::class, Notebook::class, Page::class, Stroke::class],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(1, 2)],
 )
 abstract class Db : RoomDatabase() {
     abstract fun dao(): AjandaDao

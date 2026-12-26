@@ -1,7 +1,6 @@
 package com.saruhan.ajanda.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -31,9 +30,8 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AddTask
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
@@ -55,27 +53,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.VectorPainter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -87,7 +76,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -108,14 +96,16 @@ import com.saruhan.ajanda.core.NodeSize
 import com.saruhan.ajanda.core.Notebook
 import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.PlacedNode
-import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
+import com.saruhan.ajanda.core.UNPLACED
 import com.saruhan.ajanda.data.Repository
+import kotlinx.coroutines.launch
 
-private const val PAD_X = 18f
+internal const val PAD_X = 18f
 private const val PAD_Y = 11f
 private const val BADGE = 24f
-private const val HANDLE = 11f
+internal const val HANDLE = 11f
+internal const val PICTURE = 32f
 
 fun link(from: Offset, to: Offset) = Path().apply {
     moveTo(from.x, from.y)
@@ -126,7 +116,7 @@ fun link(from: Offset, to: Offset) = Path().apply {
 fun stroke(width: Float) = Stroke(width, cap = StrokeCap.Round)
 
 /** Measures node text in map units (1 unit = 1 dp at zoom 1) and remembers the result. */
-private class NodeText(private val measurer: TextMeasurer) {
+internal class NodeText(private val measurer: TextMeasurer, private val rootId: String) {
     private val cache = HashMap<Pair<Boolean, String>, TextLayoutResult>()
 
     fun layout(node: MapNode): TextLayoutResult {
@@ -139,7 +129,17 @@ private class NodeText(private val measurer: TextMeasurer) {
         }
     }
 
-    fun size(node: MapNode): NodeSize {
+    /** Main branches always carry a picture or their number, unless the user wants neither. */
+    fun hasPicture(node: MapNode) = when (node.parentId) {
+        null -> false
+        rootId -> node.icon != ""
+        else -> iconOf(node, false) != null
+    }
+
+    fun size(node: MapNode) = plainSize(node).let { if (hasPicture(node)) it.copy(width = it.width + PICTURE) else it }
+
+    /** The size without a picture, by which maps were laid out before there were any. */
+    fun plainSize(node: MapNode): NodeSize {
         val text = layout(node).size
         val badges = listOf(node.taskId, node.pageId).count { it != null }
         val extra = if (node.parentId == null) 8f else 0f
@@ -154,7 +154,7 @@ private class NodeText(private val measurer: TextMeasurer) {
 
 /** Map position and zoom on screen: screen = world * zoom + pan. */
 @Stable
-private class Viewport {
+internal class Viewport {
     var zoom by mutableFloatStateOf(1f)
     var pan by mutableStateOf(Offset.Zero)
     var size = IntSize.Zero
@@ -203,7 +203,7 @@ private class Viewport {
     }
 }
 
-private fun handleAt(p: PlacedNode, root: Boolean): Offset? =
+internal fun handleAt(p: PlacedNode, root: Boolean): Offset? =
     if (root || p.childCount == 0) null else Offset(if (p.node.x < 0) p.left - HANDLE - 3 else p.right + HANDLE + 3, p.y)
 
 @Composable
@@ -211,12 +211,19 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
     val loaded = produceState<List<MapNode>?>(null) { value = repo.nodesOf(map.id) }.value ?: return
     if (loaded.none { it.parentId == null }) return
     val fonts = LocalFontFamilyResolver.current
-    val text = remember { NodeText(TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, 0)) }
-    val editor = remember { MapEditor(loaded, text::size) }
+    val text = remember { NodeText(TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, 0), loaded.first { it.parentId == null }.id) }
+    val editor = remember {
+        val before = MapEditor(loaded, text::plainSize)
+        // A tidy map from before branches had pictures is laid out again to make room for them.
+        MapEditor(if (before.isTidy) before.nodes.map { if (it.parentId == null) it else it.copy(x = if (it.x < 0) -UNPLACED else UNPLACED, y = 0f) } else loaded, text::size)
+    }
     var placed by remember { mutableStateOf(editor.placed()) }
     var selected by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Naming?>(null) }
+    var picturing by remember { mutableStateOf<String?>(null) }
     val view = remember { Viewport() }
+    val glide = remember { Glide() }
+    val scope = rememberCoroutineScope()
     val tasks by repo.tasks.collectAsStateWithLifecycle(emptyList())
     val pages by repo.pages.collectAsStateWithLifecycle(emptyList())
     val notebooks by repo.notebooks.collectAsStateWithLifecycle(emptyList())
@@ -233,11 +240,17 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
     }
     /** Folds or unfolds a branch in place while the rest of the map makes room, then shows what it opened. */
     fun toggle(id: String) {
-        val before = placed.find { it.node.id == id } ?: return
+        val old = placed
+        val before = old.find { it.node.id == id } ?: return
         change { editor.toggle(id) }
         val after = placed.find { it.node.id == id } ?: return
-        view.pan += Offset(before.x - after.x, before.y - after.y) * view.zoom
+        val moved = Offset(after.x - before.x, after.y - before.y)
+        view.pan -= moved * view.zoom
+        val still = view.pan
         if (!after.node.collapsed) view.reveal(placed.filter { it.node.parentId == id }, after, unit)
+        glide.set(old.associate { it.node.id to Offset(it.x, it.y) + moved } + placed.filter { p -> old.none { it.node.id == p.node.id } }
+            .associate { it.node.id to Offset(after.x, after.y) }, view.pan - still)
+        scope.launch { glide.run() }
     }
     fun finishNaming() {
         val done = naming ?: return
@@ -336,7 +349,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
             }
 
             MapCanvas(
-                placed, drag, drag?.let { d -> remember(d.id, placed) { editor.subtree(d.id) } }.orEmpty(), selected, view, text,
+                placed, drag, drag?.let { d -> remember(d.id, placed) { editor.subtree(d.id) } }.orEmpty(), selected, view, glide, text,
                 taskById, pageById,
                 Modifier.fillMaxSize().testTag("map").semantics { contentDescription = "Zihin haritası" }
                     .pointerInput(Unit) {
@@ -394,6 +407,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
                 onChild = { add { editor.addChild(node.id) } },
                 onSibling = { add { editor.addSibling(node.id) } },
                 onRename = { name(node.id, false) },
+                onPicture = { finishNaming(); picturing = node.id },
                 onColor = { change { editor.setColor(node.id, it) } },
                 onToggle = { toggle(node.id) },
                 onTask = {
@@ -421,104 +435,20 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
             )
         }
     }
+    picturing?.let(editor::node)?.let { node ->
+        IconDialog(node, { icon -> picturing = null; change { editor.setIcon(node.id, icon) } }) { picturing = null }
+    }
 }
 
-private data class Drag(val id: String, val by: Offset)
+internal data class Drag(val id: String, val by: Offset)
 private data class Naming(val id: String, val isNew: Boolean, val value: TextFieldValue)
 
 /** Left edges of the task and page badges, which follow the text. */
-private fun badgeXs(p: PlacedNode): Pair<Float?, Float?> {
+internal fun badgeXs(p: PlacedNode): Pair<Float?, Float?> {
     val end = p.right - PAD_X
     val page = if (p.node.pageId != null) end - BADGE + 4 else null
     val task = if (p.node.taskId != null) end - BADGE * (if (page != null) 2 else 1) + 4 else null
     return task to page
-}
-
-@Composable
-private fun MapCanvas(
-    placed: List<PlacedNode>, drag: Drag?, dragged: Set<String>, selected: String?, view: Viewport, text: NodeText,
-    tasks: Map<String, Task>, pages: Map<String, Page>, modifier: Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = LocalDark.current
-    val open = rememberVectorPainter(Icons.Rounded.CheckBoxOutlineBlank)
-    val done = rememberVectorPainter(Icons.Rounded.CheckBox)
-    val note = rememberVectorPainter(Icons.AutoMirrored.Rounded.Notes)
-    val handleText = remember(text) { HashMap<String, TextLayoutResult>() }
-    val fonts = LocalFontFamilyResolver.current
-    val measurer = remember { TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr) }
-
-    Canvas(modifier) {
-        dots(view, scheme.outlineVariant)
-        withTransform({
-            translate(view.pan.x, view.pan.y)
-            scale(view.zoom, view.zoom, Offset.Zero)
-        }) {
-            val shown = placed.map { p ->
-                if (drag != null && p.node.id in dragged) p.copy(x = p.x + drag.by.x, y = p.y + drag.by.y) else p
-            }
-            val byId = shown.associateBy { it.node.id }
-            shown.forEach { p ->
-                val parent = p.node.parentId?.let(byId::get) ?: return@forEach
-                val side = if (p.x < parent.x) -1 else 1
-                val from = if (parent.node.parentId == null) Offset(parent.x, parent.y) else Offset(parent.x + side * parent.size.width / 2, parent.y)
-                drawPath(
-                    link(from, Offset(p.x - side * p.size.width / 2, p.y)), branchColor(p.node.color).lighterIf(dark),
-                    style = stroke(if (parent.node.parentId == null) 4.5f else 2.5f),
-                )
-            }
-            shown.forEach { p ->
-                val color = branchColor(p.node.color)
-                val root = p.node.parentId == null
-                val first = !root && byId[p.node.parentId]?.node?.parentId == null
-                val fill = when {
-                    root -> scheme.inverseSurface
-                    first -> color
-                    else -> color.copy(alpha = if (dark) .32f else .13f).compositeOver(scheme.surfaceContainerLowest)
-                }
-                val ink = if (root) scheme.inverseOnSurface else if (first) Color.White else scheme.onSurface
-                val topLeft = Offset(p.left, p.top)
-                val size = Size(p.size.width, p.size.height)
-                val radius = CornerRadius(if (root) size.height / 2 else 14f)
-                if (p.node.id == selected) drawRoundRect(
-                    scheme.primary, topLeft - Offset(5f, 5f), Size(size.width + 10, size.height + 10),
-                    CornerRadius(radius.x + 5), Stroke(2.5f),
-                )
-                drawRoundRect(fill, topLeft, size, radius)
-                val layout = text.layout(p.node)
-                drawText(layout, ink, Offset(p.left + if (root) PAD_X + 8 else PAD_X, p.y - layout.size.height / 2f))
-                val (taskX, pageX) = badgeXs(p)
-                tasks[p.node.taskId]?.let { badge(if (it.status == Status.DONE) done else open, taskX!!, p.y, ink) }
-                pages[p.node.pageId]?.let { badge(note, pageX!!, p.y, ink) }
-                handleAt(p, root)?.let { at ->
-                    drawCircle(scheme.background, HANDLE + 1.5f, at)
-                    drawCircle(color.lighterIf(dark), HANDLE, at, style = Stroke(2f))
-                    val label = if (p.node.collapsed) "${p.childCount}" else "−"
-                    val sign = handleText.getOrPut(label) { measurer.measure(label, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)) }
-                    drawText(sign, color.lighterIf(dark), at - Offset(sign.size.width / 2f, sign.size.height / 2f))
-                }
-            }
-        }
-    }
-}
-
-private fun Color.lighterIf(dark: Boolean) = if (dark) Color.White.copy(alpha = .4f).compositeOver(this) else this
-
-private fun DrawScope.badge(painter: VectorPainter, x: Float, y: Float, tint: Color) =
-    translate(x, y - 10) { with(painter) { draw(Size(20f, 20f), colorFilter = ColorFilter.tint(tint)) } }
-
-private fun DrawScope.dots(view: Viewport, color: Color) {
-    var step = 40 * view.zoom
-    while (step < 28.dp.toPx()) step *= 2
-    var x = view.pan.x.mod(step)
-    while (x < size.width) {
-        var y = view.pan.y.mod(step)
-        while (y < size.height) {
-            drawCircle(color, 1.2.dp.toPx(), Offset(x, y))
-            y += step
-        }
-        x += step
-    }
 }
 
 @Composable
@@ -548,7 +478,7 @@ private fun BarText(text: String) = Text(text, Modifier.padding(start = 6.dp))
 @Composable
 private fun BranchBar(
     node: MapNode, isRoot: Boolean, hasTask: Boolean, hasPage: Boolean, hasChildren: Boolean, modifier: Modifier,
-    onChild: () -> Unit, onSibling: () -> Unit, onRename: () -> Unit, onColor: (Int) -> Unit, onToggle: () -> Unit,
+    onChild: () -> Unit, onSibling: () -> Unit, onRename: () -> Unit, onPicture: () -> Unit, onColor: (Int) -> Unit, onToggle: () -> Unit,
     onTask: () -> Unit, onPage: () -> Unit, onDelete: () -> Unit,
 ) {
     Surface(modifier, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
@@ -559,6 +489,7 @@ private fun BranchBar(
             TextButton(onPage) { Icon(Icons.AutoMirrored.Rounded.NoteAdd, null); BarText(if (hasPage) "Nota git" else "Not yap") }
             VerticalDivider(Modifier.height(28.dp).padding(horizontal = 4.dp))
             ToolButton(Icons.Rounded.Edit, "Adını değiştir", onClick = onRename)
+            ToolButton(Icons.Rounded.AutoAwesome, "Görsel seç", onClick = onPicture)
             if (!isRoot) {
                 if (hasChildren) ToolButton(
                     if (node.collapsed) Icons.Rounded.UnfoldMore else Icons.Rounded.UnfoldLess,

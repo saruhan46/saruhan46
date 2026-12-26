@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -160,6 +161,25 @@ class AppTest {
         assertNotNull(branch()!!.pageId)
         rule.onNodeWithContentDescription("Haritada göster").performClick()
         until { shown("Nota git") }
+    }
+
+    @Test fun `a branch suggests its own picture, which can be changed and undone`() {
+        assertEquals("time", suggestedIcon("Süre uzatımı (md. 7/2)"))
+        assertEquals("block", suggestedIcon("İptal")) // Turkish dotted I
+        assertNull(suggestedIcon("Xyz (başvuru)"))
+        rule.onNodeWithText("Harita").performClick()
+        until { shown("Yeni harita") }
+        val map = runBlocking { app.repository.addMaps("""<map><node TEXT="Kök"/></map>""".byteInputStream()); app.dao.allMaps().single() }
+        until { shown("Kök") }
+        rule.onNodeWithText("Kök").performClick()
+        until { rule.onAllNodesWithTagCount("map") == 1 }
+        rule.onNodeWithTag("map").performTouchInput { click(center) }
+        fun icon() = runBlocking { app.repository.nodesOf(map.id).single { it.parentId == null }.icon }
+        rule.onNodeWithContentDescription("Görsel seç").performClick()
+        rule.onNodeWithContentDescription("Roket").performScrollTo().performClick()
+        until { icon() == "rocket" }
+        rule.onNodeWithContentDescription("Geri al").performClick()
+        until { icon() == null }
     }
 
     @Test fun `an unnamed new branch is dropped`() {

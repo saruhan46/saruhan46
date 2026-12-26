@@ -48,6 +48,29 @@ class RepositoryTest {
         assertEquals(listOf("s2"), repo.strokesOf(page.id).map { it.id })
     }
 
+    @Test fun `maps saved by the first version open in this one`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val file = context.getDatabasePath("eski.db").apply { parentFile!!.mkdirs() }
+        val schema = org.json.JSONObject(java.io.File("schemas/com.saruhan.ajanda.data.Db/1.json").readText()).getJSONObject("database")
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            val entities = schema.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                fun run(sql: String) = old.execSQL(sql.replace("\${TABLE_NAME}", entity.getString("tableName")))
+                run(entity.getString("createSql"))
+                entity.optJSONArray("indices")?.let { for (j in 0 until it.length()) run(it.getJSONObject(j).getString("createSql")) }
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) old.execSQL(setup.getString(i))
+            old.execSQL("INSERT INTO map_node (id, mapId, text, position, x, y, color, collapsed) VALUES ('n', 'm', 'Eski dal', 0, 5, 6, 2, 0)")
+            old.version = 1
+        }
+        val now = Room.databaseBuilder(context, Db::class.java, "eski.db").build()
+        val node = now.dao().allNodes().single()
+        now.close()
+        assertEquals("Eski dal", node.text); assertEquals(5f, node.x); assertNull(node.icon)
+    }
+
     @Test fun `deleting linked task and notebook leaves working branches`() = runBlocking {
         val task = Task(title = "t"); val book = Notebook(title = "d"); val note = Page(notebookId = book.id)
         repo.save(task); repo.save(book); repo.save(note)

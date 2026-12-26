@@ -29,9 +29,18 @@ fun readMaps(input: InputStream): List<Pair<MindMap, List<MapNode>>> {
     return maps.sortedBy { it.first }.map { it.second }
 }
 
+/** FreeMind's own icons that have a counterpart here. */
+private val Icons = mapOf(
+    "idea" to "idea", "help" to "question", "yes" to "warning", "messagebox_warning" to "warning", "stop" to "block", "closed" to "block",
+    "button_cancel" to "block", "button_ok" to "check", "bookmark" to "star", "flag" to "flag", "calendar" to "time", "clock" to "time",
+    "hourglass" to "time", "attach" to "document", "edit" to "document", "group" to "group", "male1" to "person", "female1" to "person",
+    "gohome" to "home", "launch" to "rocket", "internet" to "world", "Mail" to "send",
+)
+
 private class Draft(val node: MapNode, val left: Boolean?) {
     var children = 0
     var text: String? = null
+    var icon: String? = null
 }
 
 private fun readMap(input: InputStream): Pair<MindMap, List<MapNode>> {
@@ -59,6 +68,7 @@ private fun readMap(input: InputStream): Pair<MindMap, List<MapNode>> {
                 open += draft
                 done += draft
             }
+            "icon" -> open.lastOrNull()?.let { it.icon = it.icon ?: Icons[xml.getAttributeValue(null, "BUILTIN")] }
             // Formatted text replaces the TEXT attribute; notes and details are not branches.
             "richcontent" -> if (xml.getAttributeValue(null, "TYPE") == "NODE") rich = StringBuilder()
         }
@@ -70,7 +80,7 @@ private fun readMap(input: InputStream): Pair<MindMap, List<MapNode>> {
     }
     val root = requireNotNull(done.firstOrNull()) { "No root" }
     val nodes = done.map { draft ->
-        val node = draft.node.copy(text = (draft.text ?: draft.node.text).replace(Regex("\\s+"), " ").trim())
+        val node = draft.node.copy(icon = draft.icon, text = (draft.text ?: draft.node.text).replace(Regex("\\s+"), " ").trim())
         when (node.parentId) {
             null -> node
             // Without a stated side, the first half of the branches goes right and the rest left.

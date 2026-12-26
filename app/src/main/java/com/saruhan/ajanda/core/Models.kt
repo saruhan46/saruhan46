@@ -53,6 +53,8 @@ data class MapNode(
     val position: Int = 0,
     val taskId: String? = null,
     val pageId: String? = null,
+    /** A picture's key, empty for none, or null to suit the text. */
+    val icon: String? = null,
 )
 
 @Serializable

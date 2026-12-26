@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -150,14 +152,13 @@ private fun Thumbnail(nodes: List<MapNode>, modifier: Modifier) {
         val at = placed.associate { it.node.id to origin + Offset((it.x - left) * zoom, (it.y - top) * zoom) }
         placed.forEach { p ->
             val from = p.node.parentId?.let(at::get) ?: return@forEach
-            drawPath(link(from, at.getValue(p.node.id)), branchColor(p.node.color), style = stroke(maxOf(3f * zoom, 1.5f)))
+            drawPath(link(from, at.getValue(p.node.id)), Brush.linearGradient(listOf(branchEnd(p.node.color), neon(p.node.color)), from, at.getValue(p.node.id)), style = stroke(maxOf(3f * zoom, 1.5f)))
         }
         placed.forEach { p ->
             val box = Size(p.size.width * zoom, p.size.height * zoom)
-            drawRoundRect(
-                if (p.node.parentId == null) root else branchColor(p.node.color),
-                at.getValue(p.node.id) - Offset(box.width / 2, box.height / 2), box, CornerRadius(box.height / 2),
-            )
+            val corner = at.getValue(p.node.id) - Offset(box.width / 2, box.height / 2)
+            val colors = if (p.node.parentId == null) listOf(root, lerp(root, neon(4), .5f)) else listOf(branchColor(p.node.color), branchEnd(p.node.color))
+            drawRoundRect(Brush.linearGradient(colors, corner, corner + Offset(box.width, box.height)), corner, box, CornerRadius(box.height / 2))
         }
     }
 }

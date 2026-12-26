@@ -60,6 +60,23 @@ val BranchColors = listOf(
     Color(0xFF7A4CB0), Color(0xFF3F7A2E), Color(0xFFB23A74), Color(0xFF52606D),
 )
 
+/** Where the gradient of each branch colour ends. These carry white text too. */
+private val BranchEnds = listOf(
+    Color(0xFF0369A1), Color(0xFFB3185F), Color(0xFF6D28D9), Color(0xFFC2412D),
+    Color(0xFFB02A88), Color(0xFF0F766E), Color(0xFF7A4CB0), Color(0xFF2F62B5),
+)
+
+/** The light each branch gives off. */
+private val Neon = listOf(
+    Color(0xFF1FDCC8), Color(0xFFFF6B57), Color(0xFF4F9BFF), Color(0xFFFFAE2B),
+    Color(0xFFB277FF), Color(0xFF6FDD4C), Color(0xFFFF5CA6), Color(0xFF93AED0),
+)
+private val NeonEnds = listOf(2, 6, 4, 1, 6, 0, 4, 2)
+val onBranch = Color.White
+
+fun branchEnd(index: Int) = BranchEnds[index.mod(BranchEnds.size)]
+fun neon(index: Int) = Neon[index.mod(Neon.size)]
+fun neonEnd(index: Int) = Neon[NeonEnds[index.mod(Neon.size)]]
 fun branchColor(index: Int) = BranchColors[index.mod(BranchColors.size)]
 
 /** Pen colours by index, so ink stays readable when the theme changes. */
