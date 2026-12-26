@@ -49,6 +49,27 @@ class AppTest {
         assertEquals(Status.DONE, tasks().single().status)
     }
 
+    @Test fun `a picked map file is added, and an unusable one is reported`() {
+        rule.onNodeWithText("Harita").performClick()
+        until { shown("Dosyadan ekle") }
+        fun pick(content: String) {
+            val file = java.io.File.createTempFile("harita", ".mm").apply { writeText(content); deleteOnExit() }
+            rule.onNodeWithText("Dosyadan ekle").performClick()
+            rule.waitForIdle()
+            val request = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivityForResult
+            rule.runOnUiThread {
+                org.robolectric.Shadows.shadowOf(rule.activity).receiveResult(
+                    request.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(file)),
+                )
+            }
+        }
+        pick("""<map version="1.0.1"><node TEXT="Ruhsat"><node TEXT="Belgeler"/></node></map>""")
+        until { shown("Ruhsat") }
+        pick("harita değil")
+        until { shown("Dosya eklenemedi") }
+        assertEquals(1, runBlocking { app.dao.allMaps().size })
+    }
+
     @Test fun `finger drawing is opt-in, and undo removes it`() {
         until { rule.onAllNodesWithTagCount("page") == 1 }
         val page = rule.onNodeWithTag("page")

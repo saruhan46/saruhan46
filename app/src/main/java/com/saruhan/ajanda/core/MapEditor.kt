@@ -15,12 +15,16 @@ data class PlacedNode(val node: MapNode, val x: Float, val y: Float, val size: N
 }
 
 const val BRANCH_COLORS = 8
+
+/** The x of an imported branch that has a side but no place yet; the editor lays such maps out on opening. */
+const val UNPLACED = 1f
 private const val GAP_X = 72f
 private const val GAP_Y = 18f
 
 /** Edits one mind map in memory, with undo. Nodes are immutable, so a history entry is just a list. */
 class MapEditor(initial: List<MapNode>, private val sizeOf: (MapNode) -> NodeSize) {
-    var nodes: List<MapNode> = initial
+    var nodes: List<MapNode> =
+        if (initial.any { it.parentId != null && abs(it.x) == UNPLACED && it.y == 0f }) tidied(initial) else initial
         private set
     private val undoStack = ArrayDeque<List<MapNode>>()
     private val redoStack = ArrayDeque<List<MapNode>>()

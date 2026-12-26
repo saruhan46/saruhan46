@@ -157,6 +157,7 @@ private class NodeText(private val measurer: TextMeasurer) {
 private class Viewport {
     var zoom by mutableFloatStateOf(1f)
     var pan by mutableStateOf(Offset.Zero)
+    var size = IntSize.Zero
 
     fun toWorld(screen: Offset) = (screen - pan) / zoom
     fun toScreen(x: Float, y: Float) = Offset(x, y) * zoom + pan
@@ -174,6 +175,27 @@ private class Viewport {
         val bottom = placed.maxOf { it.bottom }
         zoom = minOf(size.width / (right - left + 120), size.height / (bottom - top + 200), 1.15f * unit).coerceAtLeast(.2f * unit)
         pan = Offset(size.width / 2f, size.height / 2f) - Offset((left + right) / 2, (top + bottom) / 2) * zoom
+    }
+
+    /** Slides just enough to show [branches], without pushing [node] itself off the other edge. */
+    fun reveal(branches: List<PlacedNode>, node: PlacedNode, unit: Float) {
+        fun shift(low: Float, high: Float, nodeLow: Float, nodeHigh: Float, from: Float, to: Float) = when {
+            high > to -> maxOf(to - high, minOf(from - nodeLow, 0f))
+            low < from -> minOf(from - low, maxOf(to - nodeHigh, 0f))
+            else -> 0f
+        }
+        val all = branches + node
+        val edge = 40 * unit
+        pan += Offset(
+            shift(
+                toScreen(all.minOf { it.left }, 0f).x, toScreen(all.maxOf { it.right }, 0f).x,
+                toScreen(node.left, 0f).x, toScreen(node.right, 0f).x, edge, size.width - edge,
+            ),
+            shift(
+                toScreen(0f, all.minOf { it.top }).y, toScreen(0f, all.maxOf { it.bottom }).y,
+                toScreen(0f, node.top).y, toScreen(0f, node.bottom).y, edge, size.height - 90 * unit,
+            ),
+        )
     }
 
     fun centre(node: PlacedNode, size: IntSize, atHeight: Float = .5f) {
@@ -208,6 +230,14 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
         edit()
         refresh()
         repo.saveMap(map.copy(title = editor.root.text, updatedAt = System.currentTimeMillis()), editor.nodes)
+    }
+    /** Folds or unfolds a branch in place while the rest of the map makes room, then shows what it opened. */
+    fun toggle(id: String) {
+        val before = placed.find { it.node.id == id } ?: return
+        change { editor.toggle(id) }
+        val after = placed.find { it.node.id == id } ?: return
+        view.pan += Offset(before.x - after.x, before.y - after.y) * view.zoom
+        if (!after.node.collapsed) view.reveal(placed.filter { it.node.parentId == id }, after, unit)
     }
     fun finishNaming() {
         val done = naming ?: return
@@ -249,6 +279,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
         }
         BoxWithConstraints(Modifier.weight(1f).clipToBounds()) {
             val size = IntSize(constraints.maxWidth, constraints.maxHeight)
+            view.size = size
             LaunchedEffect(Unit) {
                 view.fit(placed, size, unit)
                 nav.focusNodeId?.let { id ->
@@ -295,7 +326,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
                             else -> selected = hit.node.id
                         }
                     }
-                    handle != null -> change { editor.toggle(handle.node.id) }
+                    handle != null -> toggle(handle.node.id)
                     else -> selected = null
                 }
             }
@@ -364,7 +395,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
                 onSibling = { add { editor.addSibling(node.id) } },
                 onRename = { name(node.id, false) },
                 onColor = { change { editor.setColor(node.id, it) } },
-                onToggle = { change { editor.toggle(node.id) } },
+                onToggle = { toggle(node.id) },
                 onTask = {
                     finishNaming()
                     if (openTask(node.taskId) == null) {

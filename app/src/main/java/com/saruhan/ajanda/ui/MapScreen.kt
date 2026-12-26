@@ -1,5 +1,8 @@
 package com.saruhan.ajanda.ui
 
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,16 +22,20 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +52,9 @@ import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.NodeSize
 import com.saruhan.ajanda.data.Repository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.io.IOException
 
 @Composable
 fun MapScreen(repo: Repository, nav: Nav) {
@@ -59,9 +70,28 @@ private fun MapGrid(maps: List<MindMap>, repo: Repository, nav: Nav) {
     val byMap = remember(nodes) { nodes.groupBy { it.mapId } }
     var naming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<MindMap?>(null) }
+    var failed by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val resolver = LocalContext.current.contentResolver
+    val scope = rememberCoroutineScope()
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        scope.launch {
+            // Added last to first, as the latest map is listed first.
+            uris.asReversed().forEach { uri ->
+                try {
+                    (resolver.openInputStream(uri) ?: throw IOException("No stream")).use { repo.addMaps(it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("Ajanda", "Map file not added", e)
+                    failed = true
+                }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Haritalar") {
+            OutlinedButton({ pick.launch(arrayOf("*/*")) }, Modifier.padding(end = 8.dp)) { Text("Dosyadan ekle") }
             Button({ naming = true }) { Icon(Icons.Rounded.Add, null); Text("Yeni harita", Modifier.padding(start = 8.dp)) }
         }
         if (maps.isEmpty()) EmptyState(
@@ -91,6 +121,12 @@ private fun MapGrid(maps: List<MindMap>, repo: Repository, nav: Nav) {
         }
     }
     if (naming) NameDialog("Yeni harita", confirm = "Oluştur", onDismiss = { naming = false }) { nav.openMap(repo.createMap(it).id) }
+    if (failed) AlertDialog(
+        onDismissRequest = { failed = false },
+        title = { Text("Dosya eklenemedi") },
+        text = { Text("Harita dosyası (.mm) ya da içinde harita dosyaları olan bir .zip seçin. Mevcut haritalarınız değişmedi.") },
+        confirmButton = { TextButton({ failed = false }) { Text("Tamam") } },
+    )
     deleting?.let { map ->
         ConfirmDialog(
             "Harita silinsin mi?", "\"${map.title}\" kalıcı olarak silinir. Dallardan oluşan görev ve notlar kalır.", "Sil",

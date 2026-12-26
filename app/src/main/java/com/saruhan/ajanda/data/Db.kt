@@ -59,6 +59,9 @@ interface AjandaDao {
     }
 
     @Transaction
+    suspend fun addMaps(maps: List<Pair<MindMap, List<MapNode>>>) = maps.forEach { (map, nodes) -> saveMap(map, nodes) }
+
+    @Transaction
     suspend fun deleteMap(id: String) {
         removeNodes(id)
         removeMap(id)

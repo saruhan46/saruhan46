@@ -87,4 +87,36 @@ class RepositoryTest {
             assertTrue(runCatching { repo.importFrom(bad.inputStream()) }.isFailure)
         assertEquals("kalsın", repo.tasks.first().single().title)
     }
+
+    private fun mm(title: String) = """<map version="1.0.1"><node TEXT="$title">
+        <node TEXT="Sağ &amp; üst" POSITION="right" FOLDED="true"><node TEXT="Alt"/></node>
+        <node POSITION="left"><richcontent TYPE="NODE"><html><body><p>Zengin
+          metin</p></body></html></richcontent><richcontent TYPE="NOTE"><html>gizli</html></richcontent></node>
+        </node></map>"""
+
+    @Test fun `map file is added next to existing maps`() = runBlocking {
+        repo.createMap("Eski")
+        assertEquals(1, repo.addMaps(mm("Yeni").byteInputStream()))
+        assertEquals(setOf("Eski", "Yeni"), repo.maps.first().map { it.title }.toSet())
+        val nodes = repo.nodesOf(repo.maps.first().first { it.title == "Yeni" }.id).associateBy { it.text }
+        assertEquals(setOf("Yeni", "Sağ & üst", "Alt", "Zengin metin"), nodes.keys)
+        assertTrue(nodes.getValue("Sağ & üst").collapsed)
+        assertEquals(nodes.getValue("Sağ & üst").id, nodes.getValue("Alt").parentId)
+        val placed = MapEditor(nodes.values.toList()) { NodeSize(100f, 30f) }.placed().associateBy { it.node.text }
+        assertTrue(placed.getValue("Sağ & üst").left > 50 && placed.getValue("Zengin metin").right < -50)
+    }
+
+    @Test fun `zip adds its maps in order and a bad one adds nothing`() = runBlocking {
+        fun zip(vararg files: Pair<String, String>) = ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out).use { z ->
+                files.forEach { (name, text) -> z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()) }
+            }
+        }.toByteArray().inputStream()
+        for (bad in listOf(zip("1.mm" to mm("A"), "2.mm" to "<map><node"), zip("a.txt" to "x"), "{}".byteInputStream(), "".byteInputStream())) {
+            assertTrue(runCatching { repo.addMaps(bad) }.isFailure)
+        }
+        assertEquals(emptyList<MindMap>(), repo.maps.first())
+        assertEquals(2, repo.addMaps(zip("2.mm" to mm("B"), "not.txt" to "x", "1.mm" to mm("A"))))
+        assertEquals(listOf("A", "B"), repo.maps.first().map { it.title })
+    }
 }

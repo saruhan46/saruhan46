@@ -9,9 +9,11 @@ import com.saruhan.ajanda.core.Stroke
 import com.saruhan.ajanda.core.Task
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -63,6 +65,15 @@ class Repository(
         val map = MindMap(title = title)
         saveMap(map, listOf(MapNode(mapId = map.id, parentId = null, text = title)))
         return map
+    }
+
+    /** Adds the maps in a file next to the existing ones, or throws and changes nothing. Returns how many. */
+    suspend fun addMaps(input: InputStream): Int {
+        val maps = withContext(Dispatchers.IO) { readMaps(input) }
+        val now = System.currentTimeMillis()
+        // The newest map is listed first, so the file's order is kept by ageing each one a little.
+        inOrder { dao.addMaps(maps.mapIndexed { i, (map, nodes) -> map.copy(updatedAt = now - i) to nodes }) }
+        return maps.size
     }
 
     fun saveMap(map: MindMap, nodes: List<MapNode>) = write { dao.saveMap(map, nodes) }
