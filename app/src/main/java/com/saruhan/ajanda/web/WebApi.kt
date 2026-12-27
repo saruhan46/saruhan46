@@ -1,5 +1,6 @@
 package com.saruhan.ajanda.web
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.saruhan.ajanda.R
 import com.saruhan.ajanda.core.Lang
@@ -117,6 +118,7 @@ class WebApi(private val context: Context, private val repo: Repository, private
         }
     }
 
+    @SuppressLint("ResourceType") // A font is a file like any raw one.
     private fun public(path: String): Reply? {
         Assets[path]?.let { (file, type) ->
             return Reply(200, type, context.assets.open("web/$file").use { it.readBytes() })

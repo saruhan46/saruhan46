@@ -25,6 +25,12 @@ Veriler yalnızca tablettedir. **Ayarlar > Yedek al** ile dosyaya kaydedilir, **
 
 **Ayarlar > Dil** ile 11 dilden biri seçilir (Türkçe ve en çok konuşulan 10 dil); web sayfası da aynı dilde açılır. Metinlerin anahtarı Türkçeleridir, çevirileri `app/src/main/assets/lang/` altındadır.
 
+Uygulama ilk açılışta cihazın dilini kullanır; o dil yoksa İngilizce açılır. Veriler Google bulut yedeğine girmez. Ayrıntılar: [gizlilik politikası](GIZLILIK.md).
+
+## Google Play
+
+Mağaza metinleri ve adım adım yayın rehberi [`magaza/`](magaza/) altındadır. Mağazaya yüklenen paket: `./gradlew bundleRelease`.
+
 ## Derleme
 
 JDK 17+ ve Android SDK 36 gerekir.

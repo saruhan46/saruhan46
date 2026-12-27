@@ -247,5 +247,10 @@
 "Tablete ulaşılamadı. Yeniden deneyin.": "تعذّر الوصول إلى الجهاز اللوحي. حاول مجددًا.",
 "Tablette Web bağlantısı ekranında görünen kodu yazın.": "اكتب الرمز الظاهر في شاشة «الاتصال عبر الويب» على الجهاز اللوحي.",
 "Yazı": "نص",
-"Yazmak için tıklayın": "انقر للكتابة"
+"Yazmak için tıklayın": "انقر للكتابة",
+"Gizlilik": "الخصوصية",
+"Gizlilik metnini oku": "قراءة إشعار الخصوصية",
+"Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "لا يجمع Ajanda أي بيانات شخصية ولا يرسل شيئًا إلى المطوّر أو إلى أي جهة أخرى. لا حسابات ولا إعلانات ولا تتبّع.",
+"Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "كل ما تكتبه يبقى على هذا الجهاز. ويُحذف إذا أزلت التطبيق؛ وأنت تختار مكان حفظ ملف النسخة الاحتياطية.",
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "إذن الإنترنت مخصص للاتصال عبر الويب فقط: عند تشغيله يعرض التطبيق في متصفح على الشبكة نفسها. وإذن الإشعارات مخصص للتذكيرات."
 }

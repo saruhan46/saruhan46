@@ -17,8 +17,8 @@ android {
         applicationId = "com.saruhan.ajanda"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
     }
     signingConfigs {
         if (keystorePath != null) create("release") {
@@ -40,6 +40,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // The language is chosen in the app, so Play must not leave the others out.
+    bundle { language { enableSplit = false } }
     buildFeatures { compose = true }
     testOptions.unitTests {
         isIncludeAndroidResources = true

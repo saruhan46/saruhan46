@@ -247,5 +247,10 @@
 "Tablete ulaşılamadı. Yeniden deneyin.": "Не удалось связаться с планшетом. Попробуйте ещё раз.",
 "Tablette Web bağlantısı ekranında görünen kodu yazın.": "Введите код с экрана «Веб-доступ» на планшете.",
 "Yazı": "Текст",
-"Yazmak için tıklayın": "Нажмите, чтобы писать"
+"Yazmak için tıklayın": "Нажмите, чтобы писать",
+"Gizlilik": "Конфиденциальность",
+"Gizlilik metnini oku": "Прочитать о конфиденциальности",
+"Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda не собирает личных данных и ничего не отправляет разработчику или кому-либо ещё. Нет аккаунтов, рекламы и слежки.",
+"Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Всё, что вы пишете, остаётся на этом устройстве и удаляется вместе с приложением; где сохранить резервную копию, выбираете вы.",
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "Доступ в интернет нужен только для веб-доступа: когда вы его включаете, приложение открывается в браузере в той же сети. Уведомления нужны для напоминаний."
 }

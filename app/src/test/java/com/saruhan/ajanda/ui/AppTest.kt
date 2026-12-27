@@ -242,6 +242,12 @@ class AppTest {
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTagCount(tag: String) =
         onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
 
+    @Test fun `the privacy notice opens from the settings`() {
+        rule.onNodeWithContentDescription("Ayarlar").performClick()
+        rule.onNodeWithText("Gizlilik metnini oku").performClick()
+        until { rule.onAllNodesWithText("hiçbir kişisel veri toplamaz", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun `the language can be chosen and stays`() {
         rule.onNodeWithContentDescription("Ayarlar").performClick()
         rule.onNodeWithText("Türkçe").performClick()

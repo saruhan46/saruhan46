@@ -247,5 +247,10 @@
 "Tablete ulaşılamadı. Yeniden deneyin.": "Não foi possível acessar o tablet. Tente de novo.",
 "Tablette Web bağlantısı ekranında görünen kodu yazın.": "Digite o código que aparece na tela “Conexão web” do tablet.",
 "Yazı": "Texto",
-"Yazmak için tıklayın": "Clique para escrever"
+"Yazmak için tıklayın": "Clique para escrever",
+"Gizlilik": "Privacidade",
+"Gizlilik metnini oku": "Ler o aviso de privacidade",
+"Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "O Ajanda não coleta dados pessoais nem envia nada ao desenvolvedor ou a qualquer outra pessoa. Não há contas, anúncios nem rastreamento.",
+"Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Tudo o que você escreve fica neste dispositivo. É apagado se você desinstalar o app; você escolhe onde salvar o backup.",
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "A permissão de internet serve só para a conexão web: quando você a ativa, ela mostra o app em um navegador da mesma rede. A de notificações serve para os lembretes."
 }

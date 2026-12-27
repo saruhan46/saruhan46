@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
@@ -284,11 +286,15 @@ private fun BoardView(tasks: List<Task>, repo: Repository, nav: Nav, modifier: M
                 ) {
                     val color = glowOf(status)
                     Row(
-                        Modifier.padding(12.dp).glow(neon(color), 20.dp, 7.dp).fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(branchColor(color), branchEnd(color))), CircleShape).padding(16.dp, 8.dp),
-                        Arrangement.SpaceBetween,
+                        Modifier.padding(8.dp).glow(neon(color), 20.dp, 7.dp).fillMaxWidth()
+                            .background(Brush.linearGradient(listOf(branchColor(color), branchEnd(color))), CircleShape).padding(12.dp, 8.dp),
+                        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
                     ) {
-                        Text(status.label, style = MaterialTheme.typography.titleMedium, color = onBranch, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            status.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = onBranch,
+                            autoSize = TextAutoSize.StepBased(10.sp, MaterialTheme.typography.titleMedium.fontSize),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                         Text("${mine.size}", style = MaterialTheme.typography.titleMedium, color = onBranch)
                     }
                     LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

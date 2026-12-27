@@ -1,6 +1,7 @@
 package com.saruhan.ajanda.core
 
 import android.content.Context
+import android.os.LocaleList
 import kotlinx.serialization.json.Json
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -23,6 +24,10 @@ enum class Lang(val code: String, val title: String) {
         /** What [t] speaks. */
         val current: Words get() = spoken.value
         val changes: Flow<Lang> = spoken.map { it.lang }
+
+        /** The first of the user's languages that the app has, or else English. */
+        fun of(locales: LocaleList): Lang =
+            (0 until locales.size()).firstNotNullOfOrNull { i -> entries.find { it.locale.language == locales[i].language } } ?: ENGLISH
 
         /** The Turkish texts are the keys, so Turkish itself needs no file. */
         fun use(context: Context, lang: Lang) {

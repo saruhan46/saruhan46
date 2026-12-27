@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Translate
@@ -45,6 +47,7 @@ fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit,
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
+    var privacy by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf<Uri?>(null) }
 
     fun run(success: String, failure: String, work: suspend () -> Unit) = scope.launch {
@@ -70,7 +73,7 @@ fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit,
         onDismissRequest = onDismiss,
         title = { Text(t("Ayarlar")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Choice(t("Tema"), ThemeChoice.entries, settings.theme, { it.label }) { settings.theme = it }
                 LanguageChoice(settings.language) { settings.language = it; activity?.recreate() }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,9 +89,25 @@ fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit,
                     }
                     message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t("Gizlilik"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton({ privacy = true }) { Text(t("Gizlilik metnini oku")) }
+                }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(t("Kapat")) } },
+    )
+
+    if (privacy) AlertDialog(
+        { privacy = false }, { TextButton({ privacy = false }) { Text(t("Kapat")) } },
+        title = { Text(t("Gizlilik")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(t("Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur."))
+                Text(t("Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz."))
+                Text(t("İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir."))
+            }
+        },
     )
 
     restoring?.let { uri ->

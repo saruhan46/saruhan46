@@ -20,10 +20,18 @@ class Settings(private val context: Context) {
         get() = themeState
         set(value) { themeState = value; prefs.edit { putString("theme", value.name) } }
 
-    var language: Lang = Lang.entries.find { it.code == prefs.getString("language", null) } ?: Lang.TURKISH
+    var language: Lang = Lang.entries.find { it.code == prefs.getString("language", null) } ?: firstLanguage()
         set(value) { field = value; prefs.edit { putString("language", value.code) }; Lang.use(context, value) }
 
     init { Lang.use(context, language) }
+
+    /** The device's language if the app has it. Whoever had the app before there was a choice keeps Turkish. */
+    private fun firstLanguage(): Lang {
+        val app = context.packageManager.getPackageInfo(context.packageName, 0)
+        val first = if (app.firstInstallTime != app.lastUpdateTime) Lang.TURKISH else Lang.of(context.resources.configuration.locales)
+        prefs.edit { putString("language", first.code) }
+        return first
+    }
 
     private var fingerState by mutableStateOf(prefs.getBoolean("fingerDraws", false))
     var fingerDraws: Boolean

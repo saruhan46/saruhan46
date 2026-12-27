@@ -247,5 +247,10 @@
 "Tablete ulaşılamadı. Yeniden deneyin.": "टैबलेट से संपर्क नहीं हो सका। दोबारा कोशिश करें।",
 "Tablette Web bağlantısı ekranında görünen kodu yazın.": "टैबलेट की “वेब कनेक्शन” स्क्रीन पर दिख रहा कोड लिखें।",
 "Yazı": "लेख",
-"Yazmak için tıklayın": "लिखने के लिए क्लिक करें"
+"Yazmak için tıklayın": "लिखने के लिए क्लिक करें",
+"Gizlilik": "गोपनीयता",
+"Gizlilik metnini oku": "गोपनीयता सूचना पढ़ें",
+"Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda कोई निजी डेटा इकट्ठा नहीं करता और डेवलपर या किसी और को कुछ नहीं भेजता। इसमें खाता, विज्ञापन या ट्रैकिंग नहीं है।",
+"Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "आप जो भी लिखते हैं वह इसी डिवाइस पर रहता है। ऐप हटाने पर वह मिट जाता है; बैकअप फ़ाइल कहाँ सहेजनी है, यह आप चुनते हैं।",
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "इंटरनेट की अनुमति केवल वेब कनेक्शन के लिए है: आपके चालू करने पर यह ऐप को उसी नेटवर्क के ब्राउज़र में दिखाता है। सूचना की अनुमति रिमाइंडर के लिए है।"
 }
