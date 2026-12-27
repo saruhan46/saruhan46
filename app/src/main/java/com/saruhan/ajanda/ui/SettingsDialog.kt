@@ -2,13 +2,22 @@ package com.saruhan.ajanda.ui
 
 import android.net.Uri
 import android.util.Log
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -19,8 +28,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.saruhan.ajanda.core.Lang
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.data.Repository
 import java.io.IOException
 import java.time.LocalDate
@@ -30,6 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit, onWeb: () -> Unit, onDismiss: () -> Unit) {
     val resolver = LocalContext.current.contentResolver
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var restoring by remember { mutableStateOf<Uri?>(null) }
@@ -47,7 +60,7 @@ fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit,
     }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) run("Yedek kaydedildi.", "Yedek kaydedilemedi. Başka bir klasör deneyin.") {
+        if (uri != null) run(t("Yedek kaydedildi."), t("Yedek kaydedilemedi. Başka bir klasör deneyin.")) {
             (resolver.openOutputStream(uri, "wt") ?: throw IOException("No stream")).use { repo.exportTo(it) }
         }
     }
@@ -55,36 +68,60 @@ fun SettingsDialog(repo: Repository, settings: Settings, onRestored: () -> Unit,
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ayarlar") },
+        title = { Text(t("Ayarlar")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Choice("Tema", ThemeChoice.entries, settings.theme, { it.label }) { settings.theme = it }
+                Choice(t("Tema"), ThemeChoice.entries, settings.theme, { it.label }) { settings.theme = it }
+                LanguageChoice(settings.language) { settings.language = it; activity?.recreate() }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Web bağlantısı", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onWeb) { Text("Bilgisayardan bağlan") }
+                    Text(t("Web bağlantısı"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onWeb) { Text(t("Bilgisayardan bağlan")) }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Yedekleme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Verileriniz yalnızca bu cihazda durur. Arada bir yedek alıp başka bir yerde saklayın.")
+                    Text(t("Yedekleme"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("Verileriniz yalnızca bu cihazda durur. Arada bir yedek alıp başka bir yerde saklayın."))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ export.launch("ajanda-${LocalDate.now()}.json") }) { Text("Yedek al") }
-                        OutlinedButton({ import.launch(arrayOf("*/*")) }) { Text("Geri yükle") }
+                        FilledTonalButton({ export.launch("ajanda-${LocalDate.now()}.json") }) { Text(t("Yedek al")) }
+                        OutlinedButton({ import.launch(arrayOf("*/*")) }) { Text(t("Geri yükle")) }
                     }
                     message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Kapat") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Kapat")) } },
     )
 
     restoring?.let { uri ->
         ConfirmDialog(
-            "Yedek geri yüklensin mi?", "Uygulamadaki her şey silinip yerine yedektekiler gelir.", "Geri yükle",
+            t("Yedek geri yüklensin mi?"), t("Uygulamadaki her şey silinip yerine yedektekiler gelir."), t("Geri yükle"),
             { restoring = null },
         ) {
-            run("Yedek geri yüklendi.", "Bu dosya okunamadı. Verileriniz değişmedi.") {
+            run(t("Yedek geri yüklendi."), t("Bu dosya okunamadı. Verileriniz değişmedi.")) {
                 (resolver.openInputStream(uri) ?: throw IOException("No stream")).use { repo.importFrom(it) }
                 onRestored()
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageChoice(current: Lang, onPick: (Lang) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(t("Dil"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            // The sign helps anyone who cannot read the language it is in.
+            OutlinedButton({ open = true }) {
+                Icon(Icons.Rounded.Translate, null, Modifier.padding(end = 8.dp))
+                Text(current.title)
+            }
+            DropdownMenu(open, { open = false }) {
+                Lang.entries.forEach { lang ->
+                    DropdownMenuItem(
+                        { Text(lang.title) }, { open = false; if (lang != current) onPick(lang) },
+                        trailingIcon = { if (lang == current) Icon(Icons.Rounded.Check, null) },
+                    )
+                }
             }
         }
     }

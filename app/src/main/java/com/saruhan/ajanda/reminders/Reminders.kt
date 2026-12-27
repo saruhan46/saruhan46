@@ -18,6 +18,7 @@ import com.saruhan.ajanda.R
 import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
 import com.saruhan.ajanda.core.minuteLabel
+import com.saruhan.ajanda.core.t
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -61,7 +62,7 @@ class Reminders(private val context: Context) {
         ) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Hatırlatmalar", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL, t("Hatırlatmalar"), NotificationManager.IMPORTANCE_HIGH),
         )
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,

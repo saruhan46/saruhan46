@@ -52,6 +52,7 @@ import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
 import com.saruhan.ajanda.core.long
 import com.saruhan.ajanda.core.minuteLabel
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.data.Repository
 import com.saruhan.ajanda.reminders.reminderTime
 import java.time.LocalDate
@@ -79,51 +80,51 @@ fun TaskDialog(initial: Task, repo: Repository, nav: Nav) {
         onDismissRequest = close,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (exists) "Görev" else "Yeni görev", Modifier.weight(1f))
+                Text(if (exists) t("Görev") else t("Yeni görev"), Modifier.weight(1f))
                 if (node != null) IconButton({ close(); nav.openMap(node.mapId, node.id) }) {
-                    Icon(Icons.Rounded.Hub, "Haritada göster")
+                    Icon(Icons.Rounded.Hub, t("Haritada göster"))
                 }
-                if (exists) IconButton({ repo.deleteTask(task.id); close() }) { Icon(Icons.Rounded.Delete, "Görevi sil") }
+                if (exists) IconButton({ repo.deleteTask(task.id); close() }) { Icon(Icons.Rounded.Delete, t("Görevi sil")) }
             }
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
-                    task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Ne yapılacak?") },
+                    task.title, { task = task.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text(t("Ne yapılacak?")) },
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
                 )
                 OutlinedTextField(
-                    task.notes, { task = task.copy(notes = it) }, Modifier.fillMaxWidth(), label = { Text("Açıklama") }, minLines = 2,
+                    task.notes, { task = task.copy(notes = it) }, Modifier.fillMaxWidth(), label = { Text(t("Açıklama")) }, minLines = 2,
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
                 )
                 PickRow(
-                    Icons.Rounded.Event, task.day?.let { LocalDate.ofEpochDay(it).long() } ?: "Tarih ekle", "Tarihi kaldır",
+                    Icons.Rounded.Event, task.day?.let { LocalDate.ofEpochDay(it).long() } ?: t("Tarih ekle"), t("Tarihi kaldır"),
                     task.day != null, { task = task.copy(day = null, reminderMinute = null) },
                 ) { picking = "day" }
                 PickRow(
-                    Icons.Rounded.Notifications, task.reminderMinute?.let { "${minuteLabel(it)} hatırlat" } ?: "Hatırlatma ekle",
-                    "Hatırlatmayı kaldır", task.reminderMinute != null, { task = task.copy(reminderMinute = null) },
+                    Icons.Rounded.Notifications, task.reminderMinute?.let { t("{0} hatırlat", minuteLabel(it)) } ?: t("Hatırlatma ekle"),
+                    t("Hatırlatmayı kaldır"), task.reminderMinute != null, { task = task.copy(reminderMinute = null) },
                 ) { picking = "time" }
                 val warning = when {
                     task.reminderMinute == null || task.status == Status.DONE -> null
-                    !canNotify -> "Bildirim izni kapalı. Hatırlatma için Ayarlar > Uygulamalar > Ajanda'dan açın."
+                    !canNotify -> t("Bildirim izni kapalı. Hatırlatma için Ayarlar > Uygulamalar > Ajanda'dan açın.")
                     reminderTime(task, System.currentTimeMillis(), ZoneId.systemDefault()) == null ->
-                        "Bu saat geçti, hatırlatma gelmeyecek."
+                        t("Bu saat geçti, hatırlatma gelmeyecek.")
                     else -> null
                 }
                 if (warning != null) Text(
                     warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                 )
-                Choice("Öncelik", Priority.entries, task.priority, { it.label }) { task = task.copy(priority = it) }
-                Choice("Durum", Status.entries, task.status, { it.label }) { task = task.copy(status = it) }
+                Choice(t("Öncelik"), Priority.entries, task.priority, { it.label }) { task = task.copy(priority = it) }
+                Choice(t("Durum"), Status.entries, task.status, { it.label }) { task = task.copy(status = it) }
             }
         },
         confirmButton = {
             TextButton({ repo.save(task.copy(title = task.title.trim())); close() }, enabled = task.title.isNotBlank()) {
-                Text("Kaydet")
+                Text(t("Kaydet"))
             }
         },
-        dismissButton = { TextButton(close) { Text("Vazgeç") } },
+        dismissButton = { TextButton(close) { Text(t("Vazgeç")) } },
     )
 
     when (picking) {
@@ -168,8 +169,8 @@ private fun DayPicker(day: Long?, onDismiss: () -> Unit, onPick: (Long) -> Unit)
     val state = rememberDatePickerState((day ?: LocalDate.now().toEpochDay()) * DAY_MS)
     DatePickerDialog(
         onDismiss,
-        { TextButton({ state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY_MS)) }; onDismiss() }) { Text("Seç") } },
-        dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } },
+        { TextButton({ state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY_MS)) }; onDismiss() }) { Text(t("Seç")) } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Vazgeç")) } },
     ) { DatePicker(state) }
 }
 
@@ -180,9 +181,9 @@ private fun TimePickerDialog(minute: Int?, onDismiss: () -> Unit, onPick: (Int) 
     val state = rememberTimePickerState(start / 60, start % 60, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Hatırlatma saati") },
+        title = { Text(t("Hatırlatma saati")) },
         text = { TimePicker(state) },
-        confirmButton = { TextButton({ onPick(state.hour * 60 + state.minute); onDismiss() }) { Text("Seç") } },
-        dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } },
+        confirmButton = { TextButton({ onPick(state.hour * 60 + state.minute); onDismiss() }) { Text(t("Seç")) } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Vazgeç")) } },
     )
 }

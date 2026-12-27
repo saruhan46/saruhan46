@@ -47,15 +47,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.saruhan.ajanda.core.Task
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.data.Repository
 import com.saruhan.ajanda.web.WebLink
 import java.time.LocalDate
 
-enum class Section(val label: String, val icon: ImageVector) {
+enum class Section(private val text: String, val icon: ImageVector) {
     TODAY("Bugün", Icons.Rounded.WbSunny),
     MAP("Harita", Icons.Rounded.Hub),
     PLAN("Plan", Icons.Rounded.CalendarMonth),
-    NOTES("Notlar", Icons.AutoMirrored.Rounded.MenuBook),
+    NOTES("Notlar", Icons.AutoMirrored.Rounded.MenuBook);
+
+    val label get() = t(text)
 }
 
 /** Where the user is. Survives the process being killed. */
@@ -102,7 +105,8 @@ fun AppRoot(repo: Repository, settings: Settings, editors: Editors, web: WebLink
     AjandaTheme(settings.theme) {
         val nav = rememberSaveable(saver = Nav.Saver) { Nav() }
         val pen = remember { PenState() }
-        var showSettings by remember { mutableStateOf(false) }
+        // Stays open when a new language restarts the screen.
+        var showSettings by rememberSaveable { mutableStateOf(false) }
         var showWeb by remember { mutableStateOf(false) }
         // Bumped after a restore, so open editors reload instead of showing replaced data.
         var generation by remember { mutableIntStateOf(0) }
@@ -135,9 +139,9 @@ fun AppRoot(repo: Repository, settings: Settings, editors: Editors, web: WebLink
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton({ showWeb = true }) {
-                            Icon(Icons.Rounded.Devices, "Web bağlantısı", tint = if (web.port != null) accent(0) else LocalContentColor.current)
+                            Icon(Icons.Rounded.Devices, t("Web bağlantısı"), tint = if (web.port != null) accent(0) else LocalContentColor.current)
                         }
-                        IconButton({ showSettings = true }) { Icon(Icons.Rounded.Settings, "Ayarlar") }
+                        IconButton({ showSettings = true }) { Icon(Icons.Rounded.Settings, t("Ayarlar")) }
                         Spacer(Modifier.padding(top = 8.dp))
                     }
                     content(Modifier.weight(1f))
@@ -151,7 +155,7 @@ fun AppRoot(repo: Repository, settings: Settings, editors: Editors, web: WebLink
                             )
                         }
                         NavigationBarItem(
-                            false, { showSettings = true }, { SectionIcon(Icons.Rounded.Settings, false) }, label = { Text("Ayarlar") },
+                            false, { showSettings = true }, { SectionIcon(Icons.Rounded.Settings, false) }, label = { Text(t("Ayarlar")) },
                         )
                     }
                 }

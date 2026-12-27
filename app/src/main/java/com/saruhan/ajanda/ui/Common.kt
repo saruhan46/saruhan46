@@ -60,6 +60,7 @@ import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
 import com.saruhan.ajanda.core.minuteLabel
 import com.saruhan.ajanda.core.short
+import com.saruhan.ajanda.core.t
 import java.time.LocalDate
 
 @Composable
@@ -121,7 +122,7 @@ fun ColorDot(color: Color, label: String, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-fun NameDialog(title: String, initial: String = "", confirm: String = "Kaydet", onDismiss: () -> Unit, onName: (String) -> Unit) {
+fun NameDialog(title: String, initial: String = "", confirm: String = t("Kaydet"), onDismiss: () -> Unit, onName: (String) -> Unit) {
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val focus = remember { FocusRequester() }
     val submit = { if (value.text.isNotBlank()) { onName(value.text.trim()); onDismiss() } }
@@ -131,13 +132,13 @@ fun NameDialog(title: String, initial: String = "", confirm: String = "Kaydet", 
         text = {
             OutlinedTextField(
                 value, { value = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                label = { Text("Ad") },
+                label = { Text(t("Ad")) },
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions { submit() },
             )
         },
         confirmButton = { TextButton(submit, enabled = value.text.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Vazgeç")) } },
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
@@ -151,7 +152,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () ->
         confirmButton = {
             TextButton({ onConfirm(); onDismiss() }) { Text(confirm, color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Vazgeç")) } },
     )
 }
 
@@ -159,7 +160,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () ->
 fun DoneCircle(done: Boolean, color: Int, onToggle: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Checkbox, onClick = onToggle)
-            .semantics { contentDescription = if (done) "Bitti işaretini kaldır" else "Bitti olarak işaretle" },
+            .semantics { contentDescription = if (done) t("Bitti işaretini kaldır") else t("Bitti olarak işaretle") },
         Alignment.Center,
     ) {
         if (done) {
@@ -203,7 +204,7 @@ fun TaskMeta(task: Task, showDate: Boolean) {
     if (!hasDate && task.reminderMinute == null && task.priority != Priority.HIGH) return
     FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (task.priority == Priority.HIGH) {
-            Icon(Icons.Rounded.Flag, "Yüksek öncelik", Modifier.size(16.dp), tint = scheme.tertiary)
+            Icon(Icons.Rounded.Flag, t("Yüksek öncelik"), Modifier.size(16.dp), tint = scheme.tertiary)
         }
         if (hasDate) Text(
             day!!.short(), style = MaterialTheme.typography.labelMedium,

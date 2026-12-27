@@ -3,21 +3,17 @@ package com.saruhan.ajanda.core
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-val TR: Locale = Locale.forLanguageTag("tr-TR")
+/** Many languages write days and months small, but these start a line. */
+private fun String.capital() = replaceFirstChar { it.titlecase(Lang.current.lang.locale) }
 
-private val longFormat = DateTimeFormatter.ofPattern("d MMMM EEEE", TR)
-private val shortFormat = DateTimeFormatter.ofPattern("d MMM", TR)
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", TR)
-private val weekdayFormat = DateTimeFormatter.ofPattern("EEE", TR)
-
-fun LocalDate.long(): String = format(longFormat)
-fun LocalDate.short(): String = format(shortFormat)
-fun LocalDate.weekday(): String = format(weekdayFormat)
-fun YearMonth.label(): String = format(monthFormat).replaceFirstChar { it.titlecase(TR) }
+fun LocalDate.long(): String = format(Lang.current.format("d MMMM EEEE")).capital()
+fun LocalDate.longWithYear(): String = format(Lang.current.format("d MMMM EEEE yyyy")).capital()
+fun LocalDate.short(): String = format(Lang.current.format("d MMM"))
+fun LocalDate.weekday(): String = format(Lang.current.format("EEE"))
+fun YearMonth.label(): String = format(Lang.current.format("LLLL yyyy")).capital()
 
 fun minuteLabel(minute: Int): String = "%02d:%02d".format(Locale.ROOT, minute / 60, minute % 60)
 

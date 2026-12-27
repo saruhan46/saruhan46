@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.web.WebLink
 import com.saruhan.ajanda.web.WebService
 import kotlinx.coroutines.delay
@@ -54,7 +55,7 @@ fun WebDialog(web: WebLink, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Web bağlantısı") },
+        title = { Text(t("Web bağlantısı")) },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally,
@@ -62,38 +63,38 @@ fun WebDialog(web: WebLink, onDismiss: () -> Unit) {
                 Hud(if (port == null) 0f else 1f, 112.dp) { Icon(Icons.Rounded.Devices, null) }
                 if (port == null) {
                     Text(
-                        "Bilgisayarınızdaki tarayıcıdan haritalara, görevlere ve notlara ulaşın, aynı işlemleri oradan da yapın. " +
-                            "Bilgisayar bu cihazla aynı Wi-Fi ağında olmalı.",
+                        t("Bilgisayarınızdaki tarayıcıdan haritalara, görevlere ve notlara ulaşın, aynı işlemleri oradan da yapın.") + " " +
+                            t("Bilgisayar bu cihazla aynı Wi-Fi ağında olmalı."),
                     )
-                    Button({ start() }) { Text("Bağlantıyı aç") }
+                    Button({ start() }) { Text(t("Bağlantıyı aç")) }
                 } else {
-                    if (addresses.isEmpty()) Text("Wi-Fi bağlantısı bulunamadı. Bu cihazı bilgisayarla aynı ağa bağlayın.", color = scheme.error)
+                    if (addresses.isEmpty()) Text(t("Wi-Fi bağlantısı bulunamadı. Bu cihazı bilgisayarla aynı ağa bağlayın."), color = scheme.error)
                     else {
-                        Text("Bilgisayarın tarayıcısına bu adresi yazın", color = scheme.onSurfaceVariant)
+                        Text(t("Bilgisayarın tarayıcısına bu adresi yazın"), color = scheme.onSurfaceVariant)
                         SelectionContainer {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 addresses.forEach { Text("http://$it:$port", style = MaterialTheme.typography.titleLarge, color = scheme.primary) }
                             }
                         }
-                        Text("Sorulunca bu kodu girin", color = scheme.onSurfaceVariant)
+                        Text(t("Sorulunca bu kodu girin"), color = scheme.onSurfaceVariant)
                         Text(
                             web.code.chunked(3).joinToString(" "), Modifier.glass().padding(24.dp, 10.dp),
                             style = MaterialTheme.typography.headlineLarge,
                         )
                     }
                     Text(
-                        if (web.browsers > 0) "${web.browsers} pencere bağlı" else "Şu an bağlı pencere yok",
+                        if (web.browsers > 0) t("{0} pencere bağlı", web.browsers) else t("Şu an bağlı pencere yok"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "Yalnızca güvendiğiniz bir ağda açın; ağdaki trafik şifreli değildir. Bir saat kullanılmazsa kendiliğinden kapanır.",
+                        t("Yalnızca güvendiğiniz bir ağda açın; ağdaki trafik şifreli değildir. Bir saat kullanılmazsa kendiliğinden kapanır."),
                         style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     )
-                    OutlinedButton({ WebService.stop(context) }) { Text("Bağlantıyı kapat") }
+                    OutlinedButton({ WebService.stop(context) }) { Text(t("Bağlantıyı kapat")) }
                 }
-                if (web.hasBrowsers) TextButton({ web.forgetAll() }) { Text("Tanınan tarayıcıları unut") }
+                if (web.hasBrowsers) TextButton({ web.forgetAll() }) { Text(t("Tanınan tarayıcıları unut")) }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Tamam") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Tamam")) } },
     )
 }

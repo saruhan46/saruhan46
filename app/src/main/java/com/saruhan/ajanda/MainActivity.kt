@@ -1,5 +1,7 @@
 package com.saruhan.ajanda
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,6 +13,15 @@ import com.saruhan.ajanda.ui.AppRoot
 import com.saruhan.ajanda.ui.isDark
 
 class MainActivity : ComponentActivity() {
+    /** Has the system's own parts, such as the calendar, and the writing direction follow the app's language. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        applyOverrideConfiguration(Configuration().apply {
+            fontScale = 0f // Left as the user has it.
+            setLocale((base.applicationContext as AjandaApp).settings.language.locale)
+        })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

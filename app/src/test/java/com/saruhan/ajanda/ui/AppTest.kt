@@ -241,4 +241,16 @@ class AppTest {
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTagCount(tag: String) =
         onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
+
+    @Test fun `the language can be chosen and stays`() {
+        rule.onNodeWithContentDescription("Ayarlar").performClick()
+        rule.onNodeWithText("Türkçe").performClick()
+        rule.onNodeWithText("English").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Language").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Close").performClick()
+        rule.onNodeWithText("Notes").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("No notebooks yet").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(com.saruhan.ajanda.core.Lang.ENGLISH, com.saruhan.ajanda.ui.Settings(rule.activity).language)
+        assertEquals("en", rule.activity.resources.configuration.locales[0].language)
+    }
 }

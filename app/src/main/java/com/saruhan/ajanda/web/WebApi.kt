@@ -2,6 +2,7 @@ package com.saruhan.ajanda.web
 
 import android.content.Context
 import com.saruhan.ajanda.R
+import com.saruhan.ajanda.core.Lang
 import com.saruhan.ajanda.core.MapEditor
 import com.saruhan.ajanda.core.MapFolder
 import com.saruhan.ajanda.core.NodeSize
@@ -81,6 +82,8 @@ private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
     val width: Float = 2.6f, val highlighter: Boolean = false, val strokes: Set<String> = emptySet(),
 )
 
+@Serializable private data class Speech(val code: String, val rtl: Boolean, val texts: Map<String, String>)
+
 private const val COOKIE = "ajanda"
 private const val MAX_TEXT = 400_000 // A row must fit in SQLite's 2 MB window.
 private val Assets = mapOf(
@@ -91,7 +94,6 @@ private val Assets = mapOf(
 
 /** What the browser can ask for. Edits to maps and pages go through the same editors as on the screen. */
 class WebApi(private val context: Context, private val repo: Repository, private val editors: Editors, private val link: WebLink) {
-    private val icons by lazy { webIcons().toByteArray() }
 
     suspend fun handle(request: Request): Reply {
         if (request.method == "GET") public(request.path)?.let { return it }
@@ -121,7 +123,8 @@ class WebApi(private val context: Context, private val repo: Repository, private
         }
         val day = mapOf("Cache-Control" to "max-age=86400")
         return when (path) {
-            "/icons.json" -> Reply(200, "application/json", icons)
+            "/icons.json" -> Reply(200, "application/json", webIcons().toByteArray())
+            "/lang.json" -> Lang.current.let { ok(Speech(it.lang.code, it.lang.rtl, it.texts)) }
             "/title.ttf" -> Reply(200, "font/ttf", context.resources.openRawResource(R.font.bricolage).use { it.readBytes() }, day)
             // The device's own font, so that text breaks into the same lines as beside the ink on the tablet.
             "/body.ttf" -> try {
@@ -329,7 +332,9 @@ class WebApi(private val context: Context, private val repo: Repository, private
             }
             // The regular beat is how a closed window is noticed.
             val beat = flow { while (true) { emit("beat"); delay(10_000) } }
-            merge(open, beat, *lists.toTypedArray()).collect {
+            // The first one tells a page that missed a change.
+            val language = Lang.changes.map { "language ${it.code}" }
+            merge(open, beat, language, *lists.toTypedArray()).collect {
                 withContext(Dispatchers.IO) { out.write("data: $it\n\n".toByteArray()); out.flush() }
             }
         } finally {

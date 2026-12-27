@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.saruhan.ajanda.AjandaApp
 import com.saruhan.ajanda.MainActivity
 import com.saruhan.ajanda.R
+import com.saruhan.ajanda.core.t
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,14 +76,14 @@ class WebService : Service() {
 
     private fun notification() = NotificationCompat.Builder(this, CHANNEL).run {
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, "Web bağlantısı", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel(CHANNEL, t("Web bağlantısı"), NotificationManager.IMPORTANCE_LOW))
         val open = Intent(this@WebService, MainActivity::class.java)
         val stop = Intent(this@WebService, WebService::class.java).setAction(STOP)
         setSmallIcon(R.drawable.ic_notification)
-        setContentTitle("Web bağlantısı açık")
-        setContentText("Aynı ağdaki tarayıcıdan Ajanda'yı kullanabilirsiniz.")
+        setContentTitle(t("Web bağlantısı açık"))
+        setContentText(t("Aynı ağdaki tarayıcıdan Ajanda'yı kullanabilirsiniz."))
         setContentIntent(PendingIntent.getActivity(this@WebService, 0, open, PendingIntent.FLAG_IMMUTABLE))
-        addAction(0, "Kapat", PendingIntent.getService(this@WebService, 0, stop, PendingIntent.FLAG_IMMUTABLE))
+        addAction(0, t("Kapat"), PendingIntent.getService(this@WebService, 0, stop, PendingIntent.FLAG_IMMUTABLE))
         setOngoing(true)
         build()
     }

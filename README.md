@@ -23,6 +23,8 @@ Soldaki çubukta **Web bağlantısı > Bağlantıyı aç** (telefonda **Ayarlar 
 
 Veriler yalnızca tablettedir. **Ayarlar > Yedek al** ile dosyaya kaydedilir, **Geri yükle** ile geri alınır.
 
+**Ayarlar > Dil** ile 11 dilden biri seçilir (Türkçe ve en çok konuşulan 10 dil); web sayfası da aynı dilde açılır. Metinlerin anahtarı Türkçeleridir, çevirileri `app/src/main/assets/lang/` altındadır.
+
 ## Derleme
 
 JDK 17+ ve Android SDK 36 gerekir.

@@ -14,6 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 class AjandaApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        settings // Knows the language, which reminders speak too.
+    }
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val dao: AjandaDao by lazy { Room.databaseBuilder(this, Db::class.java, "ajanda.db").build().dao() }
     val reminders by lazy { Reminders(this) }

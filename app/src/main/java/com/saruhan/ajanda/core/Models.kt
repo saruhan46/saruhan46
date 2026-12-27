@@ -9,11 +9,11 @@ import java.util.UUID
 
 fun newId(): String = UUID.randomUUID().toString()
 
-enum class Status(val label: String) { TODO("Yapılacak"), DOING("Yapılıyor"), DONE("Bitti") }
+enum class Status(private val text: String) { TODO("Yapılacak"), DOING("Yapılıyor"), DONE("Bitti"); val label get() = t(text) }
 
-enum class Priority(val label: String) { LOW("Düşük"), NORMAL("Normal"), HIGH("Yüksek") }
+enum class Priority(private val text: String) { LOW("Düşük"), NORMAL("Normal"), HIGH("Yüksek"); val label get() = t(text) }
 
-enum class Paper(val label: String) { LINED("Çizgili"), GRID("Kareli"), DOTTED("Noktalı"), BLANK("Düz") }
+enum class Paper(private val text: String) { LINED("Çizgili"), GRID("Kareli"), DOTTED("Noktalı"), BLANK("Düz"); val label get() = t(text) }
 
 @Serializable
 @Entity(tableName = "task")

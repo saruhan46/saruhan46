@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
@@ -72,7 +73,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saruhan.ajanda.R
@@ -85,6 +88,7 @@ import com.saruhan.ajanda.core.Stroke
 import com.saruhan.ajanda.core.decodePoints
 import com.saruhan.ajanda.core.encodePoints
 import com.saruhan.ajanda.core.hitsStroke
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.core.widthAt
 import com.saruhan.ajanda.data.Repository
 import kotlin.math.hypot
@@ -97,7 +101,7 @@ private const val ERASER = 10f
 
 enum class InkTool { PEN, HIGHLIGHTER, ERASER }
 
-private val Widths = listOf(1.6f to "İnce", 2.6f to "Orta", 4.5f to "Kalın")
+private val Widths get() = listOf(1.6f to t("İnce"), 2.6f to t("Orta"), 4.5f to t("Kalın"))
 
 /** The chosen pen; shared by all pages while the app is open. */
 @Stable
@@ -226,12 +230,12 @@ private fun PageToolbar(state: PageState, pen: PenState, settings: Settings) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ToolButton(Icons.Rounded.Edit, "Kalem", selected = pen.tool == InkTool.PEN) { pen.tool = InkTool.PEN }
-        ToolButton(Icons.Rounded.BorderColor, "Fosforlu kalem", selected = pen.tool == InkTool.HIGHLIGHTER) {
+        ToolButton(Icons.Rounded.Edit, t("Kalem"), selected = pen.tool == InkTool.PEN) { pen.tool = InkTool.PEN }
+        ToolButton(Icons.Rounded.BorderColor, t("Fosforlu kalem"), selected = pen.tool == InkTool.HIGHLIGHTER) {
             pen.tool = InkTool.HIGHLIGHTER
         }
-        ToolButton(ImageVector.vectorResource(R.drawable.ic_eraser), "Silgi", selected = pen.tool == InkTool.ERASER) { pen.tool = InkTool.ERASER }
-        ToolButton(Icons.Outlined.TouchApp, "Parmakla çiz", selected = settings.fingerDraws) {
+        ToolButton(ImageVector.vectorResource(R.drawable.ic_eraser), t("Silgi"), selected = pen.tool == InkTool.ERASER) { pen.tool = InkTool.ERASER }
+        ToolButton(Icons.Outlined.TouchApp, t("Parmakla çiz"), selected = settings.fingerDraws) {
             settings.fingerDraws = !settings.fingerDraws
         }
         VerticalDivider(Modifier.heightIn(max = 28.dp).padding(horizontal = 6.dp))
@@ -241,11 +245,11 @@ private fun PageToolbar(state: PageState, pen: PenState, settings: Settings) {
                 if (pen.tool == InkTool.ERASER) pen.tool = InkTool.PEN
             }
         }
-        Menu(Icons.Rounded.LineWeight, "Kalınlık", Widths, { it.second }, { it.first == pen.width }) { pen.width = it.first }
+        Menu(Icons.Rounded.LineWeight, t("Kalınlık"), Widths, { it.second }, { it.first == pen.width }) { pen.width = it.first }
         VerticalDivider(Modifier.heightIn(max = 28.dp).padding(horizontal = 6.dp))
-        ToolButton(Icons.AutoMirrored.Rounded.Undo, "Çizimi geri al", state.canUndo) { state.undo() }
-        ToolButton(Icons.AutoMirrored.Rounded.Redo, "Çizimi yinele", state.canRedo) { state.redo() }
-        Menu(Icons.Rounded.GridOn, "Kâğıt", Paper.entries, { it.label }, { it == state.page.paper }) { paper ->
+        ToolButton(Icons.AutoMirrored.Rounded.Undo, t("Çizimi geri al"), state.canUndo) { state.undo() }
+        ToolButton(Icons.AutoMirrored.Rounded.Redo, t("Çizimi yinele"), state.canRedo) { state.redo() }
+        Menu(Icons.Rounded.GridOn, t("Kâğıt"), Paper.entries, { it.label }, { it == state.page.paper }) { paper ->
             state.update { it.copy(paper = paper) }
         }
     }
@@ -282,7 +286,8 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, mod
         val unit = constraints.maxWidth / PAGE_WIDTH
         val viewport = constraints.maxHeight / unit
         val scroll = rememberScrollState()
-        CompositionLocalProvider(LocalDensity provides Density(unit, 1f)) {
+        // The page itself is the same in every language, so that text stays beside its ink.
+        CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = maxOf(viewport, state.inkBottom + 360f).dp).clipToBounds()
@@ -322,9 +327,9 @@ private fun PageText(state: PageState, modifier: Modifier) {
             typed = it
             state.update { page -> page.copy(text = it.text) }
         },
-        modifier.semantics { contentDescription = "Sayfa metni" },
+        modifier.semantics { contentDescription = t("Sayfa metni") },
         textStyle = TextStyle(
-            color = scheme.onSurface, fontSize = 18.sp, lineHeight = LINE.sp,
+            color = scheme.onSurface, fontSize = 18.sp, lineHeight = LINE.sp, textDirection = TextDirection.Content,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         ),
         cursorBrush = SolidColor(scheme.primary),
@@ -332,7 +337,7 @@ private fun PageText(state: PageState, modifier: Modifier) {
         decorationBox = { field ->
             Box(Modifier.padding(start = 40.dp, end = 32.dp, top = MARGIN_TOP.dp, bottom = 48.dp)) {
                 if (value.text.isEmpty() && state.strokes.isEmpty() && state.live.isEmpty()) Text(
-                    "Yazmak için dokunun ya da kalemle çizin", color = scheme.outline, fontSize = 18.sp, lineHeight = LINE.sp,
+                    t("Yazmak için dokunun ya da kalemle çizin"), color = scheme.outline, fontSize = 18.sp, lineHeight = LINE.sp,
                 )
                 field()
             }

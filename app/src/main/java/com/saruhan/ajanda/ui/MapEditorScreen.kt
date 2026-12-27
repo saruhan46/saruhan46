@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -54,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -89,6 +91,7 @@ import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.NodeSize
 import com.saruhan.ajanda.core.PlacedNode
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.data.Repository
 import kotlinx.coroutines.launch
 
@@ -256,18 +259,18 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolButton(Icons.AutoMirrored.Rounded.ArrowBack, "Haritalara dön") { back() }
+            ToolButton(Icons.AutoMirrored.Rounded.ArrowBack, t("Haritalara dön")) { back() }
             Text(
                 map.title, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            ToolButton(Icons.AutoMirrored.Rounded.Undo, "Geri al", remember(placed) { editor.canUndo }) {
+            ToolButton(Icons.AutoMirrored.Rounded.Undo, t("Geri al"), remember(placed) { editor.canUndo }) {
                 finishNaming(); change(editor::undo)
             }
-            ToolButton(Icons.AutoMirrored.Rounded.Redo, "Yinele", remember(placed) { editor.canRedo }) {
+            ToolButton(Icons.AutoMirrored.Rounded.Redo, t("Yinele"), remember(placed) { editor.canRedo }) {
                 finishNaming(); change(editor::redo)
             }
-            ToolButton(Icons.Rounded.AccountTree, "Dalları yerleştir") { finishNaming(); change(editor::tidy) }
+            ToolButton(Icons.Rounded.AccountTree, t("Dalları yerleştir")) { finishNaming(); change(editor::tidy) }
         }
         BoxWithConstraints(Modifier.weight(1f).clipToBounds()) {
             val size = IntSize(constraints.maxWidth, constraints.maxHeight)
@@ -324,7 +327,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
             MapCanvas(
                 placed, drag, drag?.let { d -> remember(d.id, placed) { editor.subtree(d.id) } }.orEmpty(), selected, view, glide, text,
                 taskById, pageById,
-                Modifier.fillMaxSize().testTag("map").semantics { contentDescription = "Zihin haritası" }
+                Modifier.fillMaxSize().testTag("map").semantics { contentDescription = t("Zihin haritası") }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
@@ -365,13 +368,13 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
             }
 
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                ToolButton(Icons.Rounded.CenterFocusStrong, "Haritayı sığdır") { view.fit(placed, size, unit) }
+                ToolButton(Icons.Rounded.CenterFocusStrong, t("Haritayı sığdır")) { view.fit(placed, size, unit) }
             }
 
             val node = placed.find { it.node.id == selected }?.node
             if (node == null) {
                 if (placed.size == 1) Text(
-                    "Başlamak için ortadaki konuya dokunun", Modifier.align(Alignment.BottomCenter).padding(24.dp),
+                    t("Başlamak için ortadaki konuya dokunun"), Modifier.align(Alignment.BottomCenter).padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else BranchBar(
@@ -418,18 +421,19 @@ private fun NameField(naming: Naming, at: Offset, side: Float, onChange: (TextFi
     val scheme = MaterialTheme.colorScheme
     val focus = remember(naming.id) { FocusRequester() }
     Box(
-        Modifier.offset { IntOffset((at.x - 130.dp.toPx() * (1 - side)).toInt(), (at.y - 24.dp.toPx()).toInt()) }.width(260.dp)
+        Modifier.fillMaxSize().wrapContentSize(AbsoluteAlignment.TopLeft)
+            .absoluteOffset { IntOffset((at.x - 130.dp.toPx() * (1 - side)).toInt(), (at.y - 24.dp.toPx()).toInt()) }.width(260.dp)
             .background(scheme.surfaceContainerLowest, MaterialTheme.shapes.medium)
             .border(2.dp, scheme.primary, MaterialTheme.shapes.medium).padding(14.dp, 12.dp),
     ) {
         BasicTextField(
             naming.value, { onChange(it.copy(text = it.text.replace('\n', ' '))) },
-            Modifier.focusRequester(focus).semantics { contentDescription = "Dal adı" },
+            Modifier.focusRequester(focus).semantics { contentDescription = t("Dal adı") },
             textStyle = TextStyle(color = scheme.onSurface, fontSize = 16.sp), cursorBrush = SolidColor(scheme.primary), maxLines = 5,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions { onDone() }, singleLine = true,
         )
-        if (naming.value.text.isEmpty()) Text("Dal adı", color = scheme.outline)
+        if (naming.value.text.isEmpty()) Text(t("Dal adı"), color = scheme.outline)
     }
     LaunchedEffect(naming.id) { focus.requestFocus() }
 }
@@ -445,20 +449,20 @@ private fun BranchBar(
 ) {
     Surface(modifier, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onChild) { Icon(Icons.Rounded.SubdirectoryArrowRight, null); BarText("Alt dal") }
-            if (!isRoot) TextButton(onSibling) { Icon(Icons.Rounded.VerticalAlignBottom, null); BarText("Yan dal") }
-            TextButton(onTask) { Icon(Icons.Rounded.AddTask, null); BarText(if (hasTask) "Göreve git" else "Görev yap") }
-            TextButton(onPage) { Icon(Icons.AutoMirrored.Rounded.NoteAdd, null); BarText(if (hasPage) "Nota git" else "Not yap") }
+            TextButton(onChild) { Icon(Icons.Rounded.SubdirectoryArrowRight, null); BarText(t("Alt dal")) }
+            if (!isRoot) TextButton(onSibling) { Icon(Icons.Rounded.VerticalAlignBottom, null); BarText(t("Yan dal")) }
+            TextButton(onTask) { Icon(Icons.Rounded.AddTask, null); BarText(if (hasTask) t("Göreve git") else t("Görev yap")) }
+            TextButton(onPage) { Icon(Icons.AutoMirrored.Rounded.NoteAdd, null); BarText(if (hasPage) t("Nota git") else t("Not yap")) }
             VerticalDivider(Modifier.height(28.dp).padding(horizontal = 4.dp))
-            ToolButton(Icons.Rounded.Edit, "Adını değiştir", onClick = onRename)
-            ToolButton(Icons.Rounded.AutoAwesome, "Görsel seç", onClick = onPicture)
+            ToolButton(Icons.Rounded.Edit, t("Adını değiştir"), onClick = onRename)
+            ToolButton(Icons.Rounded.AutoAwesome, t("Görsel seç"), onClick = onPicture)
             if (!isRoot) {
                 if (hasChildren) ToolButton(
                     if (node.collapsed) Icons.Rounded.UnfoldMore else Icons.Rounded.UnfoldLess,
-                    if (node.collapsed) "Dalı aç" else "Dalı daralt", onClick = onToggle,
+                    if (node.collapsed) t("Dalı aç") else t("Dalı daralt"), onClick = onToggle,
                 )
-                ToolButton(Icons.Rounded.Delete, "Dalı sil", onClick = onDelete)
-                BranchColors.forEachIndexed { i, color -> ColorDot(color, "Renk ${i + 1}", node.color == i) { onColor(i) } }
+                ToolButton(Icons.Rounded.Delete, t("Dalı sil"), onClick = onDelete)
+                BranchColors.forEachIndexed { i, color -> ColorDot(color, t("Renk {0}", i + 1), node.color == i) { onColor(i) } }
             }
         }
     }

@@ -1,10 +1,10 @@
 // A page of writing and ink, 720 units wide at any size so that both stay aligned with the tablet.
-import { Failure, attempt, dialog, get, h, icon, post, s, shape, tool, banner } from './ui.js';
+import { Failure, attempt, dialog, get, h, icon, post, s, shape, t, tool, banner } from './ui.js';
 
 const WIDTH = 720;
-const PAPERS = { LINED: 'Çizgili', GRID: 'Kareli', DOTTED: 'Noktalı', BLANK: 'Düz' };
-const WIDTHS = [[1.6, 'İnce'], [2.6, 'Orta'], [4.5, 'Kalın']];
-const INKS = ['Mürekkep', 'Mavi', 'Kırmızı', 'Yeşil', 'Turuncu'];
+const PAPERS = { LINED: t('Çizgili'), GRID: t('Kareli'), DOTTED: t('Noktalı'), BLANK: t('Düz') };
+const WIDTHS = [[1.6, t('İnce')], [2.6, t('Orta')], [4.5, t('Kalın')]];
+const INKS = [t('Mürekkep'), t('Mavi'), t('Kırmızı'), t('Yeşil'), t('Turuncu')];
 const ERASER = 'M16.24,3.56l4.95,4.94c0.78,0.79 0.78,2.05 0,2.84L12,20.53c-1.56,1.56 -4.09,1.56 -5.66,0L2.81,17c-0.78,-0.79 -0.78,-2.05 0,-2.84l10.6,-10.6c0.79,-0.78 2.05,-0.78 2.83,0zM4.22,15.58l3.54,3.53c0.78,0.79 2.04,0.79 2.83,0l3.53,-3.53 -4.95,-4.95 -4.95,4.95z';
 const TEXT = 'M5,4v3h5.5v12h3V7H19V4z';
 /** Chosen once for all pages. */
@@ -65,8 +65,8 @@ const paint = stroke => stroke.highlighter
 export class PageView {
   constructor(id, titled) {
     Object.assign(this, { id, strokes: [], revision: -1, waiting: 0, chain: Promise.resolve(), dirty: {}, timers: {} });
-    this.text = h('textarea', { 'aria-label': 'Sayfa metni', placeholder: 'Yazmak için tıklayın', spellcheck: 'false', oninput: () => { this.later('text', this.text.value); this.stretch(); }, onblur: () => this.flush() });
-    this.title = titled && h('input', { type: 'text', class: 'pagetitle', placeholder: 'Başlık', 'aria-label': 'Sayfa başlığı', maxlength: 1000, oninput: () => this.later('title', this.title.value), onblur: () => this.flush() });
+    this.text = h('textarea', { 'aria-label': t('Sayfa metni'), placeholder: t('Yazmak için tıklayın'), spellcheck: 'false', oninput: () => { this.later('text', this.text.value); this.stretch(); }, onblur: () => this.flush() });
+    this.title = titled && h('input', { type: 'text', class: 'pagetitle', placeholder: t('Başlık'), 'aria-label': t('Sayfa başlığı'), maxlength: 1000, oninput: () => this.later('title', this.title.value), onblur: () => this.flush() });
     this.ink = s('svg', { class: 'ink', 'aria-hidden': 'true' });
     this.live = s('g');
     this.sheet = h('div', { class: 'sheet' }, h('div', { class: 'lines' }), this.text, this.ink);
@@ -172,13 +172,13 @@ export class PageView {
     const choose = (key, name, label) => tool(name, label, pick({ tool: key }), { 'aria-pressed': pen.tool === key });
     this.sheet.dataset.tool = pen.tool;
     this.bar.replaceChildren(
-      choose('text', shape(TEXT), 'Yazı'), choose('pen', 'edit', 'Kalem'), choose('marker', 'marker', 'Fosforlu kalem'), choose('eraser', shape(ERASER), 'Silgi'), h('i', { class: 'divider' }),
+      choose('text', shape(TEXT), t('Yazı')), choose('pen', 'edit', t('Kalem')), choose('marker', 'marker', t('Fosforlu kalem')), choose('eraser', shape(ERASER), t('Silgi')), h('i', { class: 'divider' }),
       ...INKS.map((name, i) => h('button', { type: 'button', class: 'dot ink' + i, title: name, 'aria-label': name, 'aria-pressed': pen.color === i,
         onclick: pick({ color: i, tool: pen.tool === 'marker' ? 'marker' : 'pen' }) })),
-      h('select', { 'aria-label': 'Kalınlık', title: 'Kalınlık', onchange: e => { pen.width = +e.target.value; } }, WIDTHS.map(([w, name]) => h('option', { value: w, selected: w === pen.width }, name))),
+      h('select', { 'aria-label': t('Kalınlık'), title: t('Kalınlık'), onchange: e => { pen.width = +e.target.value; } }, WIDTHS.map(([w, name]) => h('option', { value: w, selected: w === pen.width }, name))),
       h('i', { class: 'divider' }),
-      tool('undo', 'Çizimi geri al', () => this.edit('undo'), { disabled: !this.canUndo }), tool('redo', 'Çizimi yinele', () => this.edit('redo'), { disabled: !this.canRedo }),
-      h('select', { 'aria-label': 'Kâğıt', title: 'Kâğıt', onchange: e => this.edit('paper', { paper: e.target.value }) }, Object.entries(PAPERS).map(([key, name]) => h('option', { value: key, selected: key === this.paper }, name))));
+      tool('undo', t('Çizimi geri al'), () => this.edit('undo'), { disabled: !this.canUndo }), tool('redo', t('Çizimi yinele'), () => this.edit('redo'), { disabled: !this.canRedo }),
+      h('select', { 'aria-label': t('Kâğıt'), title: t('Kâğıt'), onchange: e => this.edit('paper', { paper: e.target.value }) }, Object.entries(PAPERS).map(([key, name]) => h('option', { value: key, selected: key === this.paper }, name))));
   }
 
   down(e) {

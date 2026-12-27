@@ -53,6 +53,8 @@ import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.Task
 import com.saruhan.ajanda.core.long
+import com.saruhan.ajanda.core.longWithYear
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.core.weekday
 import com.saruhan.ajanda.data.Repository
 import java.time.LocalDate
@@ -77,16 +79,16 @@ fun TodayScreen(repo: Repository, settings: Settings, nav: Nav, pen: PenState) {
     Column(Modifier.fillMaxSize()) {
         val shown = LocalDate.ofEpochDay(pager.currentPage + FIRST_DAY)
         val label = when (shown) {
-            today -> "Bugün"
-            today.plusDays(1) -> "Yarın"
-            today.minusDays(1) -> "Dün"
+            today -> t("Bugün")
+            today.plusDays(1) -> t("Yarın")
+            today.minusDays(1) -> t("Dün")
             else -> null
         }
-        ScreenHeader(if (shown.year == today.year) shown.long() else "${shown.long()} ${shown.year}") {
+        ScreenHeader(if (shown.year == today.year) shown.long() else shown.longWithYear()) {
             if (label != null) Text(label, modifier = Modifier.border(1.dp, accent(0), CircleShape).padding(14.dp, 5.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-            if (shown != today) TextButton({ go((today.toEpochDay() - FIRST_DAY).toInt()) }) { Text("Bugüne dön") }
-            IconButton({ go(pager.currentPage - 1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Önceki gün") }
-            IconButton({ go(pager.currentPage + 1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Sonraki gün") }
+            if (shown != today) TextButton({ go((today.toEpochDay() - FIRST_DAY).toInt()) }) { Text(t("Bugüne dön")) }
+            IconButton({ go(pager.currentPage - 1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, t("Önceki gün")) }
+            IconButton({ go(pager.currentPage + 1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, t("Sonraki gün")) }
         }
         HorizontalPager(pager, Modifier.weight(1f)) { index ->
             val day = index + FIRST_DAY
@@ -126,10 +128,10 @@ private fun DayTasks(day: Long, today: Long, tasks: List<Task>, repo: Repository
             ) {
                 if (ringWidth == null) item { DayHud(date, mine, false) }
                 if (late.isNotEmpty()) {
-                    item { ListTitle("Geciken", scheme.tertiary) }
+                    item { ListTitle(t("Geciken"), scheme.tertiary) }
                     items(late, { it.id }) { TaskRow(it, true, { repo.save(it.toggled()) }, { nav.editing = it }) }
                 }
-                if (late.isNotEmpty() && mine.isNotEmpty()) item { ListTitle("Bugünün görevleri", scheme.onSurfaceVariant) }
+                if (late.isNotEmpty() && mine.isNotEmpty()) item { ListTitle(t("Bugünün görevleri"), scheme.onSurfaceVariant) }
                 items(mine, { it.id }) { TaskRow(it, false, { repo.save(it.toggled()) }, { nav.editing = it }) }
             }
             QuickAdd { repo.save(Task(title = it, day = day)) }
@@ -155,14 +157,14 @@ private fun DayHud(day: LocalDate, tasks: List<Task>, stacked: Boolean, modifier
         val align = if (stacked) TextAlign.Center else TextAlign.Start
         Text(
             when {
-                tasks.isEmpty() -> "Bu güne görev yok"
-                done == tasks.size -> "Hepsi bitti"
-                else -> "${tasks.size - done} görev kaldı"
+                tasks.isEmpty() -> t("Bu güne görev yok")
+                done == tasks.size -> t("Hepsi bitti")
+                else -> t("{0} görev kaldı", tasks.size - done)
             },
             style = if (stacked) type.titleMedium else type.titleLarge, textAlign = align,
         )
         if (tasks.isNotEmpty()) Text(
-            "%${100 * done / tasks.size} tamamlandı", color = scheme.onSurfaceVariant, style = type.bodyMedium, textAlign = align,
+            t("%{0} tamamlandı", 100 * done / tasks.size), color = scheme.onSurfaceVariant, style = type.bodyMedium, textAlign = align,
         )
     }
     if (stacked) Column(modifier.padding(start = 10.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
@@ -186,8 +188,8 @@ private fun QuickAdd(onAdd: (String) -> Unit) {
         text, { text = it },
         Modifier.fillMaxWidth().padding(10.dp).border(1.dp, Brush.linearGradient(Sweep.map { it.copy(alpha = .5f) }), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp), singleLine = true,
-        placeholder = { Text("Görev ekle") },
-        trailingIcon = { IconButton(submit, enabled = text.isNotBlank()) { Icon(Icons.Rounded.Add, "Görevi ekle") } },
+        placeholder = { Text(t("Görev ekle")) },
+        trailingIcon = { IconButton(submit, enabled = text.isNotBlank()) { Icon(Icons.Rounded.Add, t("Görevi ekle")) } },
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions { submit() },
         colors = TextFieldDefaults.colors(

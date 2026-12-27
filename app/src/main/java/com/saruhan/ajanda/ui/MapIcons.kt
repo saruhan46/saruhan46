@@ -62,10 +62,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.saruhan.ajanda.core.MapNode
+import com.saruhan.ajanda.core.t
 import java.util.Locale
 
 /** A picture a branch can carry. [words] are the beginnings of words that suggest it. */
-class MapIcon(val key: String, val label: String, val image: ImageVector, words: String) {
+class MapIcon(val key: String, private val text: String, val image: ImageVector, words: String) {
+    val label get() = t(text)
     val words = words.split(' ')
 }
 
@@ -128,12 +130,12 @@ fun IconDialog(node: MapNode, onPick: (String?) -> Unit, onDismiss: () -> Unit) 
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Görsel seç") },
+        title = { Text(t("Görsel seç")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(node.icon == null, { onPick(null) }, { Text("Otomatik") })
-                    FilterChip(node.icon == "", { onPick("") }, { Text("Görselsiz") })
+                    FilterChip(node.icon == null, { onPick(null) }, { Text(t("Otomatik")) })
+                    FilterChip(node.icon == "", { onPick("") }, { Text(t("Görselsiz")) })
                 }
                 LazyVerticalGrid(
                     GridCells.Adaptive(52.dp), Modifier.heightIn(max = 360.dp),
@@ -151,6 +153,6 @@ fun IconDialog(node: MapNode, onPick: (String?) -> Unit, onDismiss: () -> Unit) 
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Kapat") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Kapat")) } },
     )
 }

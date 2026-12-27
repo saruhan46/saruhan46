@@ -5,10 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import com.saruhan.ajanda.core.Lang
+import com.saruhan.ajanda.core.t
 
-enum class ThemeChoice(val label: String) { SYSTEM("Sistem"), LIGHT("Açık"), DARK("Koyu") }
+enum class ThemeChoice(private val text: String) { SYSTEM("Sistem"), LIGHT("Açık"), DARK("Koyu"); val label get() = t(text) }
 
-class Settings(context: Context) {
+class Settings(private val context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private var themeState by mutableStateOf(
@@ -17,6 +19,11 @@ class Settings(context: Context) {
     var theme: ThemeChoice
         get() = themeState
         set(value) { themeState = value; prefs.edit { putString("theme", value.name) } }
+
+    var language: Lang = Lang.entries.find { it.code == prefs.getString("language", null) } ?: Lang.TURKISH
+        set(value) { field = value; prefs.edit { putString("language", value.code) }; Lang.use(context, value) }
+
+    init { Lang.use(context, language) }
 
     private var fingerState by mutableStateOf(prefs.getBoolean("fingerDraws", false))
     var fingerDraws: Boolean

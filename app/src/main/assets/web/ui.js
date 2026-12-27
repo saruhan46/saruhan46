@@ -1,6 +1,11 @@
 // Building blocks shared by all screens.
 
-export const icons = await (await fetch('icons.json')).json();
+const load = async path => (await fetch(path)).json();
+export const [icons, lang] = await Promise.all([load('icons.json'), load('lang.json')]);
+document.documentElement.lang = lang.code;
+document.documentElement.dir = lang.rtl ? 'rtl' : 'ltr';
+/** The Turkish [text] in the language the app is set to, with {0}, {1}… replaced by [values]. */
+export const t = (text, ...values) => (lang.texts[text] ?? text).replace(/\{(\d)\}/g, (_, i) => values[i]);
 export const mapIcons = Object.fromEntries(icons.map.map(i => [i.key, i]));
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -22,7 +27,11 @@ export const h = (tag, props, ...children) => fill(document.createElement(tag), 
 export const s = (tag, props, ...children) => fill(document.createElementNS(SVG, tag), props, children);
 
 export const shape = path => s('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true' }, s('path', { d: path }));
-export const icon = name => shape(icons.ui[name]);
+export const icon = name => {
+  const image = shape(icons.ui[name]);
+  if (lang.rtl && ['left', 'right', 'back', 'logout'].includes(name)) image.classList.add('mirrored');
+  return image;
+};
 export const tool = (name, label, onclick, props) =>
   h('button', { type: 'button', class: 'tool', title: label, 'aria-label': label, onclick, ...props }, typeof name === 'string' ? icon(name) : name);
 export const button = (label, onclick, kind = '', name) =>
@@ -35,7 +44,7 @@ export class Failure extends Error { constructor(status) { super('HTTP ' + statu
 
 async function call(path, options) {
   let reply;
-  try { reply = await fetch('api/' + path, options); } catch { banner('Tablete ulaşılamıyor. Bağlantı ekranının açık olduğuna bakın.'); throw new Failure(0); }
+  try { reply = await fetch('api/' + path, options); } catch { banner(t('Tablete ulaşılamıyor. Bağlantı ekranının açık olduğuna bakın.')); throw new Failure(0); }
   if (reply.status === 401) net.onSignedOut();
   if (!reply.ok) throw new Failure(reply.status);
   return reply.json();
@@ -59,7 +68,7 @@ export function banner(text, seconds) {
 export async function attempt(work) {
   try { return await work(); } catch (e) {
     if (!(e instanceof Failure)) throw e;
-    if (e.status > 0 && e.status !== 401) banner('Bu işlem yapılamadı.', 4);
+    if (e.status > 0 && e.status !== 401) banner(t('Bu işlem yapılamadı.'), 4);
   }
 }
 
@@ -74,11 +83,11 @@ export function dialog(title, body, actions, props) {
   box.showModal();
   return box;
 }
-export const cancel = (label = 'Vazgeç') => h('button', { type: 'button', class: 'button quiet', onclick: e => e.target.closest('dialog').close() }, label);
+export const cancel = (label = t('Vazgeç')) => h('button', { type: 'button', class: 'button quiet', onclick: e => e.target.closest('dialog').close() }, label);
 export const submit = (label, danger) => h('button', { type: 'submit', class: 'button ' + (danger ? 'danger' : 'main') }, label);
 
 export function askName(title, initial, label, onName) {
-  const input = h('input', { type: 'text', value: initial, required: true, maxlength: 900, 'aria-label': 'Ad', autofocus: true });
+  const input = h('input', { type: 'text', value: initial, required: true, maxlength: 900, 'aria-label': t('Ad'), autofocus: true });
   const box = dialog(title, input, [cancel(), submit(label)]);
   input.select();
   box.querySelector('form').addEventListener('submit', () => { if (input.value.trim()) onName(input.value.trim()); });
@@ -103,8 +112,11 @@ export const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.
 export const toDate = day => new Date(day * DAY);
 const formats = {};
 export const format = (day, options) =>
-  (formats[JSON.stringify(options)] ??= new Intl.DateTimeFormat('tr-TR', { timeZone: 'UTC', ...options })).format(toDate(day));
-export const long = day => format(day, { day: 'numeric', month: 'long', weekday: 'long' });
+  (formats[JSON.stringify(options)] ??= new Intl.DateTimeFormat(lang.code + '-u-nu-latn', { timeZone: 'UTC', ...options })).format(toDate(day));
+/** Many languages write days and months small, but these start a line. */
+const capital = text => text.charAt(0).toLocaleUpperCase(lang.code) + text.slice(1);
+export const long = day => capital(format(day, { day: 'numeric', month: 'long', weekday: 'long' }));
+export const monthName = day => capital(format(day, { month: 'long', year: 'numeric' }));
 export const short = day => format(day, { day: 'numeric', month: 'short' });
 export const monday = day => day - (toDate(day).getUTCDay() + 6) % 7;
 export const iso = day => toDate(day).toISOString().slice(0, 10);

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -60,11 +62,13 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,13 +78,14 @@ import com.saruhan.ajanda.core.label
 import com.saruhan.ajanda.core.long
 import com.saruhan.ajanda.core.monthGrid
 import com.saruhan.ajanda.core.short
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.core.weekOf
 import com.saruhan.ajanda.core.weekday
 import com.saruhan.ajanda.data.Repository
 import java.time.LocalDate
 import java.time.YearMonth
 
-private enum class PlanView(val label: String) { WEEK("Hafta"), MONTH("Ay"), BOARD("Pano") }
+private enum class PlanView(private val text: String) { WEEK("Hafta"), MONTH("Ay"), BOARD("Pano"); val label get() = t(text) }
 
 @Composable
 fun PlanScreen(repo: Repository, nav: Nav) {
@@ -92,20 +97,20 @@ fun PlanScreen(repo: Repository, nav: Nav) {
     val title = when (view) {
         PlanView.WEEK -> "${week.first().short()} – ${week.last().short()}"
         PlanView.MONTH -> YearMonth.from(anchor).label()
-        PlanView.BOARD -> "Pano"
+        PlanView.BOARD -> t("Pano")
     }
     fun step(by: Long) { anchor = if (view == PlanView.WEEK) anchor.plusWeeks(by) else anchor.plusMonths(by) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title) {
             if (view != PlanView.BOARD) {
-                TextButton({ anchor = today }) { Text("Bugün") }
-                IconButton({ step(-1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Önceki") }
-                IconButton({ step(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Sonraki") }
+                TextButton({ anchor = today }) { Text(t("Bugün")) }
+                IconButton({ step(-1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, t("Önceki")) }
+                IconButton({ step(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, t("Sonraki")) }
             }
             Button({ nav.editing = Task(title = "") }) {
                 Icon(Icons.Rounded.Add, null)
-                Text("Görev", Modifier.padding(start = 6.dp))
+                Text(t("Görev"), Modifier.padding(start = 6.dp))
             }
         }
         SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 24.dp).width(320.dp)) {
@@ -154,7 +159,7 @@ private fun WeekView(week: List<LocalDate>, today: LocalDate, tasks: List<Task>,
                         items(mine, { it.id }) { TaskCard(it, false, Modifier.clickable { nav.editing = it }) }
                     }
                     IconButton({ nav.editing = Task(title = "", day = day.toEpochDay()) }, Modifier.align(Alignment.CenterHorizontally)) {
-                        Icon(Icons.Rounded.Add, "${day.long()} için görev ekle", tint = scheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.Add, t("{0} için görev ekle", day.long()), tint = scheme.onSurfaceVariant)
                     }
                 }
             }
@@ -261,9 +266,10 @@ private fun BoardView(tasks: List<Task>, repo: Repository, nav: Nav, modifier: M
     var dragged by remember { mutableStateOf<Task?>(null) }
     var finger by remember { mutableStateOf(Offset.Zero) }
     var board by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier.onGloballyPositioned { board = it }) {
         val columnPx = constraints.maxWidth / 3f
-        fun target() = Status.entries[(finger.x / columnPx).toInt().coerceIn(0, 2)]
+        fun target() = (finger.x / columnPx).toInt().coerceIn(0, 2).let { Status.entries[if (rtl) 2 - it else it] }
         val drop by rememberUpdatedState {
             dragged?.let { if (it.status != target()) repo.save(it.copy(status = target())) }
             dragged = null
@@ -310,7 +316,7 @@ private fun BoardView(tasks: List<Task>, repo: Repository, nav: Nav, modifier: M
                     }
                     TextButton({ nav.editing = Task(title = "", status = status) }, Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.Add, null)
-                        Text("Görev ekle")
+                        Text(t("Görev ekle"))
                     }
                 }
             }
@@ -318,7 +324,7 @@ private fun BoardView(tasks: List<Task>, repo: Repository, nav: Nav, modifier: M
         dragged?.let { task ->
             val width = with(LocalDensity.current) { (columnPx * .85f).toDp() }
             Box(
-                Modifier.offset { IntOffset((finger.x - columnPx * .4f).toInt(), (finger.y - 24.dp.toPx()).toInt()) }
+                Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((finger.x - columnPx * .4f).toInt(), (finger.y - 24.dp.toPx()).toInt()) }
                     .width(width).shadow(12.dp, MaterialTheme.shapes.small),
             ) { TaskCard(task, true) }
         }

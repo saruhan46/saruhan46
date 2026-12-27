@@ -159,4 +159,14 @@ class WebTest {
         assertEquals(404, call("/api/page/edit", """{"id":"$page","op":"text","text":"y"}""").status)
         assertTrue(runBlocking { app.dao.allPages() }.isEmpty())
     }
+
+    @Test fun `the page speaks the language of the app`() {
+        assertEquals("tr", call("/lang.json").json["code"]!!.jsonPrimitive.content)
+        app.settings.language = Lang.ARABIC
+        val speech = call("/lang.json").json
+        assertEquals("ar", speech["code"]!!.jsonPrimitive.content)
+        assertTrue(speech["rtl"]!!.jsonPrimitive.boolean)
+        assertEquals("حذف", speech["texts"]!!.jsonObject["Sil"]!!.jsonPrimitive.content)
+        assertTrue(call("/icons.json").body.contains("صاروخ"))
+    }
 }

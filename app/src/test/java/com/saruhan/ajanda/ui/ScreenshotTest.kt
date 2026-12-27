@@ -139,3 +139,37 @@ class PortraitDark : Screens("dikey", ThemeChoice.DARK)
 
 @Config(qualifiers = "tr-w393dp-h851dp-port-xxhdpi")
 class PhoneDark : Screens("telefon", ThemeChoice.DARK)
+
+/** The same few screens in every language, for texts that do not fit. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+abstract class LanguageScreens(private val name: String) {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun all() {
+        val app = ApplicationProvider.getApplicationContext<Application>() as AjandaApp
+        val today = LocalDate.now().toEpochDay()
+        app.repository.save(Task(title = "Teklif", day = today, priority = Priority.HIGH, reminderMinute = 870))
+        app.repository.save(Task(title = "Fatura", day = today - 1))
+        app.repository.save(MapFolder(title = "BKÜ", color = 4)); app.repository.createMap("Plan 2027")
+        for (lang in Lang.entries - Lang.TURKISH) {
+            rule.runOnUiThread { app.settings.language = lang; rule.activity.recreate() }
+            fun shot(screen: String) { rule.waitForIdle(); captureScreenRoboImage("build/screens/dil-$name-${lang.code}-$screen.png") }
+            // A screen may have the same word on a button of its own.
+            fun open(section: Section) = rule.onNode(androidx.compose.ui.test.hasText(section.label) and androidx.compose.ui.test.isSelectable()).performClick()
+            open(Section.TODAY)
+            rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("page")).fetchSemanticsNodes().isNotEmpty() }
+            shot("bugun")
+            open(Section.MAP); rule.waitUntil(10_000) { rule.onAllNodesWithText("BKÜ").fetchSemanticsNodes().isNotEmpty() }; shot("harita")
+            open(Section.PLAN); shot("plan")
+            if (name == "telefon") rule.onNodeWithText(com.saruhan.ajanda.core.t("Ayarlar")).performClick()
+            else rule.onNodeWithContentDescription(com.saruhan.ajanda.core.t("Ayarlar")).performClick()
+            shot("ayarlar")
+            rule.onNodeWithText(com.saruhan.ajanda.core.t("Kapat")).performClick()
+        }
+    }
+}
+
+@Config(qualifiers = "tr-w1067dp-h711dp-land-mdpi") class LanguagesTablet : LanguageScreens("tablet")
+@Config(qualifiers = "tr-w393dp-h851dp-port-mdpi") class LanguagesPhone : LanguageScreens("telefon")

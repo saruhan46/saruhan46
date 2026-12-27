@@ -5,6 +5,7 @@ import com.saruhan.ajanda.core.BRANCH_COLORS
 import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.UNPLACED
+import com.saruhan.ajanda.core.t
 import org.xmlpull.v1.XmlPullParser
 import java.io.BufferedInputStream
 import java.io.FilterInputStream
@@ -88,6 +89,6 @@ private fun readMap(input: InputStream): Pair<MindMap, List<MapNode>> {
             else -> node.copy(x = UNPLACED)
         }
     }
-    val title = nodes.first().text.ifEmpty { "Adsız harita" }
+    val title = nodes.first().text.ifEmpty { t("Adsız harita") }
     return map.copy(title = title) to nodes.map { if (it.parentId == null) it.copy(text = title) else it }
 }

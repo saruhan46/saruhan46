@@ -34,7 +34,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.saruhan.ajanda.core.Priority
 import com.saruhan.ajanda.core.Status
@@ -144,10 +146,12 @@ fun glowOf(status: Status) = when (status) { Status.TODO -> 3; Status.DOING -> 2
 fun Modifier.taskLight(task: Task, radius: Dp, framed: Boolean): Modifier = composed {
     val light = neon(glowOf(task))
     val shape = RoundedCornerShape(radius)
-    clip(shape).background(Brush.horizontalGradient(listOf(light.copy(alpha = .17f).compositeOver(Color.Transparent), light.copy(alpha = if (framed) .04f else 0f))))
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val fade = listOf(light.copy(alpha = .17f).compositeOver(Color.Transparent), light.copy(alpha = if (framed) .04f else 0f))
+    clip(shape).background(Brush.horizontalGradient(if (rtl) fade.reversed() else fade))
         .then(if (framed) Modifier.border(1.dp, light.copy(alpha = .45f), shape) else Modifier)
         .drawBehind {
-            val x = 5.dp.toPx()
+            val x = 5.dp.toPx().let { if (rtl) size.width - it else it }
             val inset = 11.dp.toPx().coerceAtMost(size.height / 3)
             for ((width, alpha) in listOf(8.dp to .16f, 3.dp to 1f)) {
                 drawLine(light.copy(alpha = alpha), Offset(x, inset), Offset(x, size.height - inset), width.toPx(), StrokeCap.Round)

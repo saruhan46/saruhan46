@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.saruhan.ajanda.R
+import com.saruhan.ajanda.core.t
 
 private val Light = lightColorScheme(
     primary = Color(0xFF0E5A54), onPrimary = Color.White,
@@ -87,7 +88,7 @@ fun branchColor(index: Int) = BranchColors[index.mod(BranchColors.size)]
 @Composable
 fun inkColors(): List<Color> = if (LocalDark.current) InkDark else InkLight
 
-val InkNames = listOf("Mürekkep", "Mavi", "Kırmızı", "Yeşil", "Turuncu")
+val InkNames get() = listOf(t("Mürekkep"), t("Mavi"), t("Kırmızı"), t("Yeşil"), t("Turuncu"))
 private val InkLight = listOf(0xFF1B2624, 0xFF1F55B5, 0xFFC4321E, 0xFF23783B, 0xFFE08A12).map { Color(it) }
 private val InkDark = listOf(0xFFE8EFED, 0xFF8DB4FF, 0xFFFF8F7C, 0xFF7FD493, 0xFFFFC163).map { Color(it) }
 

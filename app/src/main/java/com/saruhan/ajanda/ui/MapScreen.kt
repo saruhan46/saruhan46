@@ -71,6 +71,7 @@ import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.NodeSize
 import com.saruhan.ajanda.core.inside
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.core.tree
 import com.saruhan.ajanda.data.Repository
 import java.io.IOException
@@ -132,19 +133,19 @@ private fun MapGrid(maps: List<MindMap>, folders: List<MapFolder>, repo: Reposit
         val wide = maxWidth >= 600.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = if (folder != null) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (folder != null) IconButton(up) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Üst klasöre dön") }
+                if (folder != null) IconButton(up) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Üst klasöre dön")) }
                 Row(Modifier.weight(1f)) {
-                    ScreenHeader(folder?.title ?: "Haritalar") {
-                        if (wide && folder == null) OutlinedButton(addFile) { Text("Dosyadan ekle") }
-                        OutlinedButton({ asking = Asking.NewFolder }) { Text("Yeni klasör") }
+                    ScreenHeader(folder?.title ?: t("Haritalar")) {
+                        if (wide && folder == null) OutlinedButton(addFile) { Text(t("Dosyadan ekle")) }
+                        OutlinedButton({ asking = Asking.NewFolder }) { Text(t("Yeni klasör")) }
                         Button({ asking = Asking.NewMap }) {
                             if (wide) Icon(Icons.Rounded.Add, null, Modifier.padding(end = 8.dp))
-                            Text("Yeni harita")
+                            Text(t("Yeni harita"))
                         }
-                        if (!wide || folder != null) Menu("Diğer işlemler") { item ->
-                            item("Dosyadan ekle", addFile)
+                        if (!wide || folder != null) Menu(t("Diğer işlemler")) { item ->
+                            item(t("Dosyadan ekle"), addFile)
                             if (folder != null) {
-                                item("Mevcut haritaları getir") { asking = Asking.Fetch }
+                                item(t("Mevcut haritaları getir")) { asking = Asking.Fetch }
                                 folderItems(folder, item) { asking = it }
                             }
                         }
@@ -153,10 +154,10 @@ private fun MapGrid(maps: List<MindMap>, folders: List<MapFolder>, repo: Reposit
             }
             if (inner.isEmpty() && shown.isEmpty()) {
                 if (folder == null) EmptyState(
-                    "Henüz harita yok", "Ortaya bir konu yazın, dallara ayırın; dalları göreve ya da nota çevirin.", Modifier.fillMaxSize(),
+                    t("Henüz harita yok"), t("Ortaya bir konu yazın, dallara ayırın; dalları göreve ya da nota çevirin."), Modifier.fillMaxSize(),
                 ) else Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                    EmptyState("Bu klasör boş", "Yeni harita ile başlayın ya da var olan haritalarınızı buraya alın.")
-                    if (maps.isNotEmpty()) OutlinedButton({ asking = Asking.Fetch }) { Text("Mevcut haritaları getir") }
+                    EmptyState(t("Bu klasör boş"), t("Yeni harita ile başlayın ya da var olan haritalarınızı buraya alın."))
+                    if (maps.isNotEmpty()) OutlinedButton({ asking = Asking.Fetch }) { Text(t("Mevcut haritaları getir")) }
                 }
             } else LazyVerticalGrid(
                 GridCells.Adaptive(260.dp), contentPadding = PaddingValues(24.dp, 8.dp, 24.dp, 24.dp),
@@ -168,9 +169,9 @@ private fun MapGrid(maps: List<MindMap>, folders: List<MapFolder>, repo: Reposit
                 items(shown, { it.id }) { map ->
                     Column(Modifier.glass().clickable { nav.openMap(map.id) }) {
                         Thumbnail(byMap[map.id].orEmpty(), Modifier.fillMaxWidth().height(150.dp).padding(16.dp))
-                        CardFoot(map.title, null, "${map.title} haritası için işlemler") { item ->
-                            item("Klasöre taşı") { asking = Asking.MoveMap(map) }
-                            item("Sil") { asking = Asking.DeleteMap(map) }
+                        CardFoot(map.title, null, t("{0} haritası için işlemler", map.title)) { item ->
+                            item(t("Klasöre taşı")) { asking = Asking.MoveMap(map) }
+                            item(t("Sil")) { asking = Asking.DeleteMap(map) }
                         }
                     }
                 }
@@ -181,32 +182,32 @@ private fun MapGrid(maps: List<MindMap>, folders: List<MapFolder>, repo: Reposit
     val done = { asking = null }
     when (val now = asking) {
         null -> {}
-        Asking.NewMap -> NameDialog("Yeni harita", confirm = "Oluştur", onDismiss = done) { nav.openMap(repo.createMap(it, folder?.id).id) }
-        Asking.NewFolder -> NameDialog("Yeni klasör", confirm = "Oluştur", onDismiss = done) { repo.save(newFolder(it, folder?.id, folders)) }
+        Asking.NewMap -> NameDialog(t("Yeni harita"), confirm = t("Oluştur"), onDismiss = done) { nav.openMap(repo.createMap(it, folder?.id).id) }
+        Asking.NewFolder -> NameDialog(t("Yeni klasör"), confirm = t("Oluştur"), onDismiss = done) { repo.save(newFolder(it, folder?.id, folders)) }
         Asking.Fetch -> FetchDialog(maps.filter { it.folderId != folder?.id }, folders, done) { repo.moveMaps(it, folder?.id) }
         is Asking.MoveMap -> FolderPicker(
-            "\"${now.map.title}\" nereye taşınsın?", folders.tree(), now.map.folderId, done, { newFolder(it, folder?.id, folders).also(repo::save).id },
+            t("\"{0}\" nereye taşınsın?", now.map.title), folders.tree(), now.map.folderId, done, { newFolder(it, folder?.id, folders).also(repo::save).id },
         ) { repo.moveMaps(listOf(now.map.id), it) }
         is Asking.MoveFolder -> FolderPicker(
-            "\"${now.folder.title}\" nereye taşınsın?", folders.tree(without = now.folder.id), now.folder.parentId, done,
+            t("\"{0}\" nereye taşınsın?", now.folder.title), folders.tree(without = now.folder.id), now.folder.parentId, done,
             { newFolder(it, now.folder.parentId, folders).also(repo::save).id },
         ) { repo.moveFolder(now.folder.id, it) }
-        is Asking.RenameFolder -> NameDialog("Klasörün adı", now.folder.title, onDismiss = done) { repo.renameFolder(now.folder.id, it) }
+        is Asking.RenameFolder -> NameDialog(t("Klasörün adı"), now.folder.title, onDismiss = done) { repo.renameFolder(now.folder.id, it) }
         is Asking.DeleteFolder -> ConfirmDialog(
-            "Klasör silinsin mi?", "Yalnızca \"${now.folder.title}\" klasörü silinir. İçindeki haritalar ve klasörler silinmez, bir üst düzeye taşınır.", "Sil", done,
+            t("Klasör silinsin mi?"), t("Yalnızca \"{0}\" klasörü silinir. İçindeki haritalar ve klasörler silinmez, bir üst düzeye taşınır.", now.folder.title), t("Sil"), done,
         ) {
             if (folder?.id == now.folder.id) up()
             repo.deleteFolder(now.folder.id)
         }
         is Asking.DeleteMap -> ConfirmDialog(
-            "Harita silinsin mi?", "\"${now.map.title}\" kalıcı olarak silinir. Dallardan oluşan görev ve notlar kalır.", "Sil", done,
+            t("Harita silinsin mi?"), t("\"{0}\" kalıcı olarak silinir. Dallardan oluşan görev ve notlar kalır.", now.map.title), t("Sil"), done,
         ) { repo.deleteMap(now.map.id) }
     }
     if (failed) AlertDialog(
         onDismissRequest = { failed = false },
-        title = { Text("Dosya eklenemedi") },
-        text = { Text("Harita dosyası (.mm) ya da içinde harita dosyaları olan bir .zip seçin. Mevcut haritalarınız değişmedi.") },
-        confirmButton = { TextButton({ failed = false }) { Text("Tamam") } },
+        title = { Text(t("Dosya eklenemedi")) },
+        text = { Text(t("Harita dosyası (.mm) ya da içinde harita dosyaları olan bir .zip seçin. Mevcut haritalarınız değişmedi.")) },
+        confirmButton = { TextButton({ failed = false }) { Text(t("Tamam")) } },
     )
 }
 
@@ -217,9 +218,9 @@ private typealias MenuItem = @Composable (label: String, onClick: () -> Unit) ->
 
 @Composable
 private fun folderItems(folder: MapFolder, item: MenuItem, ask: (Asking) -> Unit) {
-    item("Klasörün adını değiştir") { ask(Asking.RenameFolder(folder)) }
-    item("Klasörü taşı") { ask(Asking.MoveFolder(folder)) }
-    item("Klasörü sil") { ask(Asking.DeleteFolder(folder)) }
+    item(t("Klasörün adını değiştir")) { ask(Asking.RenameFolder(folder)) }
+    item(t("Klasörü taşı")) { ask(Asking.MoveFolder(folder)) }
+    item(t("Klasörü sil")) { ask(Asking.DeleteFolder(folder)) }
 }
 
 @Composable
@@ -266,8 +267,8 @@ private fun FolderCard(
                 }
             }
         }
-        val detail = listOfNotNull("$inner klasör".takeIf { inner > 0 }, "${maps.size} harita".takeIf { maps.isNotEmpty() || inner == 0 })
-        CardFoot(folder.title, detail.joinToString(", "), "${folder.title} klasörü için işlemler") { folderItems(folder, it, ask) }
+        val detail = listOfNotNull(t("{0} klasör", inner).takeIf { inner > 0 }, t("{0} harita", maps.size).takeIf { maps.isNotEmpty() || inner == 0 })
+        CardFoot(folder.title, detail.joinToString(", "), t("{0} klasörü için işlemler", folder.title)) { folderItems(folder, it, ask) }
     }
 }
 
@@ -277,7 +278,7 @@ private fun FolderPicker(
     title: String, tree: List<Pair<MapFolder, Int>>, current: String?, onDismiss: () -> Unit, create: (String) -> String, onPick: (String?) -> Unit,
 ) {
     var naming by remember { mutableStateOf(false) }
-    if (naming) return NameDialog("Yeni klasör", confirm = "Oluştur ve taşı", onDismiss = onDismiss) { onPick(create(it)) }
+    if (naming) return NameDialog(t("Yeni klasör"), confirm = t("Oluştur ve taşı"), onDismiss = onDismiss) { onPick(create(it)) }
     val scheme = MaterialTheme.colorScheme
     @Composable
     fun Choice(icon: ImageVector, tint: Color, label: String, depth: Int, here: Boolean, onClick: () -> Unit) = Row(
@@ -287,21 +288,21 @@ private fun FolderPicker(
     ) {
         Icon(icon, null, tint = tint)
         Text(label, Modifier.weight(1f), color = if (here) scheme.onSurfaceVariant else scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (here) Text("Şu an burada", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        if (here) Text(t("Şu an burada"), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             LazyColumn {
-                item { Choice(Icons.Rounded.Hub, scheme.primary, "Haritalar (klasörsüz)", 0, current == null) { onPick(null); onDismiss() } }
+                item { Choice(Icons.Rounded.Hub, scheme.primary, t("Haritalar (klasörsüz)"), 0, current == null) { onPick(null); onDismiss() } }
                 items(tree, { it.first.id }) { (folder, depth) ->
                     Choice(Icons.Rounded.Folder, accent(folder.color), folder.title, depth, current == folder.id) { onPick(folder.id); onDismiss() }
                 }
-                item { Choice(Icons.Rounded.Add, scheme.primary, "Yeni klasöre", 0, false) { naming = true } }
+                item { Choice(Icons.Rounded.Add, scheme.primary, t("Yeni klasöre"), 0, false) { naming = true } }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Vazgeç") } },
+        confirmButton = { TextButton(onDismiss) { Text(t("Vazgeç")) } },
     )
 }
 
@@ -311,9 +312,9 @@ private fun FetchDialog(maps: List<MindMap>, folders: List<MapFolder>, onDismiss
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Hangi haritalar gelsin?") },
+        title = { Text(t("Hangi haritalar gelsin?")) },
         text = {
-            if (maps.isEmpty()) Text("Bütün haritalar zaten bu klasörde.")
+            if (maps.isEmpty()) Text(t("Bütün haritalar zaten bu klasörde."))
             LazyColumn {
                 items(maps, { it.id }) { map ->
                     val on = map.id in chosen
@@ -333,8 +334,8 @@ private fun FetchDialog(maps: List<MindMap>, folders: List<MapFolder>, onDismiss
                 }
             }
         },
-        confirmButton = { TextButton({ onPick(maps.map { it.id }.filter(chosen::contains)); onDismiss() }, enabled = chosen.isNotEmpty()) { Text("Getir") } },
-        dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } },
+        confirmButton = { TextButton({ onPick(maps.map { it.id }.filter(chosen::contains)); onDismiss() }, enabled = chosen.isNotEmpty()) { Text(t("Getir")) } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Vazgeç")) } },
     )
 }
 

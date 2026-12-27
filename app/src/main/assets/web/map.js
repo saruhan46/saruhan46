@@ -1,5 +1,5 @@
 // One mind map. The tablet does the editing and layout; this draws what it sends.
-import { COLORS, NEON, attempt, cancel, confirm, dialog, get, h, icon, icons, mapIcons, neonEnd, post, s, shape, tool, button } from './ui.js';
+import { COLORS, NEON, attempt, cancel, confirm, dialog, get, h, icon, icons, mapIcons, neonEnd, post, s, shape, t, tool, button } from './ui.js';
 
 const PAD = 18, HANDLE = 11, PICTURE = 32;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,15 +9,15 @@ export class MapView {
   constructor(id, focus, nav) {
     Object.assign(this, { id, focus, nav, zoom: 1, pan: [0, 0], selected: null, at: new Map(), chain: Promise.resolve(), waiting: 0 });
     this.world = s('g');
-    this.svg = s('svg', { class: 'canvas', tabindex: 0, role: 'application', 'aria-label': 'Zihin haritası' }, this.world);
+    this.svg = s('svg', { class: 'canvas', tabindex: 0, role: 'application', 'aria-label': t('Zihin haritası') }, this.world);
     this.title = h('h1');
-    this.undo = tool('undo', 'Geri al', () => this.edit('undo'));
-    this.redo = tool('redo', 'Yinele', () => this.edit('redo'));
+    this.undo = tool('undo', t('Geri al'), () => this.edit('undo'));
+    this.redo = tool('redo', t('Yinele'), () => this.edit('redo'));
     this.bar = h('div', { class: 'bar glass', hidden: true });
-    this.stage = h('div', { class: 'stage' }, this.svg, h('div', { class: 'corner' }, tool('fit', 'Haritayı sığdır', () => this.fit())), this.bar);
+    this.stage = h('div', { class: 'stage' }, this.svg, h('div', { class: 'corner' }, tool('fit', t('Haritayı sığdır'), () => this.fit())), this.bar);
     this.el = h('section', { class: 'screen mapscreen' },
-      h('header', { class: 'top' }, tool('back', 'Haritalara dön', nav.back), this.title,
-        h('div', { class: 'actions' }, this.undo, this.redo, tool('tidy', 'Dalları yerleştir', () => this.edit('tidy')))), this.stage);
+      h('header', { class: 'top' }, tool('back', t('Haritalara dön'), nav.back), this.title,
+        h('div', { class: 'actions' }, this.undo, this.redo, tool('tidy', t('Dalları yerleştir'), () => this.edit('tidy')))), this.stage);
     this.svg.addEventListener('pointerdown', e => this.down(e));
     this.svg.addEventListener('wheel', e => {
       e.preventDefault();
@@ -328,25 +328,25 @@ export class MapView {
     if (!n) return;
     const act = (name, label, run) => button(label, run, 'quiet', name);
     this.bar.replaceChildren(
-      act('child', 'Alt dal', () => this.add('child')), ...(n.parentId ? [act('sibling', 'Yan dal', () => this.add('sibling'))] : []),
-      act('addtask', n.task ? 'Göreve git' : 'Görev yap', async () => { const v = await this.edit('task', { node: id }); if (v?.made) this.nav.openTask(v.made); }),
-      act('addnote', n.page ? 'Nota git' : 'Not yap', async () => { const v = await this.edit('page', { node: id }); if (v?.made) this.nav.openPage(v.made); }),
-      h('i', { class: 'divider' }), tool('edit', 'Adını değiştir', () => this.name(id)), tool('picture', 'Görsel seç', () => this.pick(n)),
+      act('child', t('Alt dal'), () => this.add('child')), ...(n.parentId ? [act('sibling', t('Yan dal'), () => this.add('sibling'))] : []),
+      act('addtask', n.task ? t('Göreve git') : t('Görev yap'), async () => { const v = await this.edit('task', { node: id }); if (v?.made) this.nav.openTask(v.made); }),
+      act('addnote', n.page ? t('Nota git') : t('Not yap'), async () => { const v = await this.edit('page', { node: id }); if (v?.made) this.nav.openPage(v.made); }),
+      h('i', { class: 'divider' }), tool('edit', t('Adını değiştir'), () => this.name(id)), tool('picture', t('Görsel seç'), () => this.pick(n)),
       ...(n.parentId ? [
-        ...(n.kids ? [tool(n.collapsed ? 'unfold' : 'fold', n.collapsed ? 'Dalı aç' : 'Dalı daralt', () => this.edit('toggle', { node: id }))] : []),
-        tool('delete', 'Dalı sil', () => this.remove(n)),
-        ...COLORS.map((c, i) => h('button', { type: 'button', class: 'dot', title: `Renk ${i + 1}`, 'aria-label': `Renk ${i + 1}`, 'aria-pressed': n.color === i, style: { '--color': c }, onclick: () => this.edit('color', { node: id, color: i }) })),
+        ...(n.kids ? [tool(n.collapsed ? 'unfold' : 'fold', n.collapsed ? t('Dalı aç') : t('Dalı daralt'), () => this.edit('toggle', { node: id }))] : []),
+        tool('delete', t('Dalı sil'), () => this.remove(n)),
+        ...COLORS.map((c, i) => h('button', { type: 'button', class: 'dot', title: t('Renk {0}', i + 1), 'aria-label': t('Renk {0}', i + 1), 'aria-pressed': n.color === i, style: { '--color': c }, onclick: () => this.edit('color', { node: id, color: i }) })),
       ] : []));
   }
   remove(n) { this.select(n.parentId); this.edit('delete', { node: n.id }); }
 
   pick(n) {
     const choose = value => { box.close(); this.edit('icon', { node: n.id, icon: value }); };
-    const box = dialog('Görsel seç', [
-      h('div', { class: 'segments' }, h('button', { type: 'button', 'aria-pressed': n.ownIcon === null, onclick: () => choose(null) }, 'Otomatik'),
-        h('button', { type: 'button', 'aria-pressed': n.ownIcon === '', onclick: () => choose('') }, 'Görselsiz')),
+    const box = dialog(t('Görsel seç'), [
+      h('div', { class: 'segments' }, h('button', { type: 'button', 'aria-pressed': n.ownIcon === null, onclick: () => choose(null) }, t('Otomatik')),
+        h('button', { type: 'button', 'aria-pressed': n.ownIcon === '', onclick: () => choose('') }, t('Görselsiz'))),
       h('div', { class: 'pictures' }, icons.map.map(i => tool(shape(i.path), i.label, () => choose(i.key), { 'aria-pressed': n.ownIcon === i.key }))),
-    ], cancel('Kapat'));
+    ], cancel(t('Kapat')));
   }
 
   add(op) {
@@ -367,7 +367,7 @@ export class MapView {
   field({ value, at, below, done }) {
     this.finishNaming();
     const input = h('input', {
-      type: 'text', class: 'naming', value, placeholder: 'Dal adı', 'aria-label': 'Dal adı', maxlength: 5000,
+      type: 'text', class: 'naming', value, placeholder: t('Dal adı'), 'aria-label': t('Dal adı'), maxlength: 5000,
       onkeydown: e => {
         e.stopPropagation();
         if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); this.finishNaming(); this.svg.focus(); }

@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.saruhan.ajanda.core.Notebook
 import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.Paper
+import com.saruhan.ajanda.core.t
 import com.saruhan.ajanda.data.Repository
 
 @Composable
@@ -81,11 +82,11 @@ fun NotesScreen(repo: Repository, settings: Settings, nav: Nav, pen: PenState) {
 private fun NotebookGrid(books: List<Notebook>, pages: List<Page>, repo: Repository, nav: Nav) {
     var naming by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Notlar") {
-            Button({ naming = true }) { Icon(Icons.Rounded.Add, null); Text("Yeni defter", Modifier.padding(start = 8.dp)) }
+        ScreenHeader(t("Notlar")) {
+            Button({ naming = true }) { Icon(Icons.Rounded.Add, null); Text(t("Yeni defter"), Modifier.padding(start = 8.dp)) }
         }
         if (books.isEmpty()) EmptyState(
-            "Henüz defter yok", "Yeni defter ile bir konu açın; sayfalarına yazabilir ve çizebilirsiniz.", Modifier.fillMaxSize(),
+            t("Henüz defter yok"), t("Yeni defter ile bir konu açın; sayfalarına yazabilir ve çizebilirsiniz."), Modifier.fillMaxSize(),
         ) else LazyVerticalGrid(
             GridCells.Adaptive(150.dp), contentPadding = PaddingValues(24.dp, 8.dp, 24.dp, 24.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -93,7 +94,7 @@ private fun NotebookGrid(books: List<Notebook>, pages: List<Page>, repo: Reposit
             items(books, { it.id }) { book -> Cover(book, pages.count { it.notebookId == book.id }) { nav.openPage(book.id, null) } }
         }
     }
-    if (naming) NameDialog("Yeni defter", confirm = "Oluştur", onDismiss = { naming = false }) {
+    if (naming) NameDialog(t("Yeni defter"), confirm = t("Oluştur"), onDismiss = { naming = false }) {
         val book = Notebook(title = it, color = books.size % BranchColors.size)
         val page = Page(notebookId = book.id)
         repo.save(book)
@@ -129,7 +130,7 @@ private fun Cover(book: Notebook, count: Int, onOpen: () -> Unit) {
         ) { Icon(icon, null, tint = onBranch) }
         Spacer(Modifier.weight(1f))
         Text(book.title, style = MaterialTheme.typography.titleLarge, color = onBranch, maxLines = 4, overflow = TextOverflow.Ellipsis)
-        Text("$count sayfa", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = onBranch)
+        Text(t("{0} sayfa", count), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = onBranch)
     }
 }
 
@@ -152,11 +153,11 @@ private fun NotebookView(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Defterlere dön") }
+            IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Defterlere dön")) }
             Row(Modifier.weight(1f)) {
                 ScreenHeader(book.title, Modifier.padding(start = 0.dp)) {
-                    IconButton({ renaming = true }) { Icon(Icons.Rounded.Edit, "Defterin adını değiştir") }
-                    IconButton({ deleting = "book" }) { Icon(Icons.Rounded.Delete, "Defteri sil") }
+                    IconButton({ renaming = true }) { Icon(Icons.Rounded.Edit, t("Defterin adını değiştir")) }
+                    IconButton({ deleting = "book" }) { Icon(Icons.Rounded.Delete, t("Defteri sil")) }
                 }
             }
         }
@@ -165,16 +166,16 @@ private fun NotebookView(
             Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
                 PageList(pages, nav, book.color, addPage, Modifier.width(if (wide) 220.dp else 112.dp).fillMaxHeight())
                 if (current == null) {
-                    if (pages.isEmpty()) EmptyState("Bu defter boş", "Sayfa ekle ile başlayın.", Modifier.weight(1f).fillMaxHeight())
+                    if (pages.isEmpty()) EmptyState(t("Bu defter boş"), t("Sayfa ekle ile başlayın."), Modifier.weight(1f).fillMaxHeight())
                 } else Column(Modifier.weight(1f).fillMaxHeight()) {
                     val state = rememberPageState(current.id)
                     if (state != null && state.page.id == current.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PageTitle(state, Modifier.weight(1f))
                             nodes.find { it.pageId == current.id }?.let { node ->
-                                IconButton({ nav.openMap(node.mapId, node.id) }) { Icon(Icons.Rounded.Hub, "Haritada göster") }
+                                IconButton({ nav.openMap(node.mapId, node.id) }) { Icon(Icons.Rounded.Hub, t("Haritada göster")) }
                             }
-                            IconButton({ deleting = "page" }) { Icon(Icons.Rounded.Delete, "Sayfayı sil") }
+                            IconButton({ deleting = "page" }) { Icon(Icons.Rounded.Delete, t("Sayfayı sil")) }
                         }
                         PageEditor(state, pen, settings, Modifier.weight(1f))
                     }
@@ -183,13 +184,13 @@ private fun NotebookView(
         }
     }
 
-    if (renaming) NameDialog("Defterin adı", book.title, onDismiss = { renaming = false }) { repo.save(book.copy(title = it)) }
+    if (renaming) NameDialog(t("Defterin adı"), book.title, onDismiss = { renaming = false }) { repo.save(book.copy(title = it)) }
     when (deleting) {
         "book" -> ConfirmDialog(
-            "Defter silinsin mi?", "\"${book.title}\" ve içindeki ${pages.size} sayfa kalıcı olarak silinir.", "Sil", { deleting = null },
+            t("Defter silinsin mi?"), t("\"{0}\" ve içindeki {1} sayfa kalıcı olarak silinir.", book.title, pages.size), t("Sil"), { deleting = null },
         ) { back(); repo.deleteNotebook(book.id) }
         "page" -> ConfirmDialog(
-            "Sayfa silinsin mi?", "Sayfadaki yazı ve çizimler kalıcı olarak silinir.", "Sil", { deleting = null },
+            t("Sayfa silinsin mi?"), t("Sayfadaki yazı ve çizimler kalıcı olarak silinir."), t("Sil"), { deleting = null },
         ) {
             val id = nav.pageId
             nav.pageId = pages.firstOrNull { it.id != id }?.id
@@ -199,7 +200,7 @@ private fun NotebookView(
 }
 
 internal fun Page.label(index: Int) =
-    title.ifBlank { text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "Sayfa ${index + 1}" }
+    title.ifBlank { text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: t("Sayfa {0}", index + 1) }
 
 @Composable
 private fun PageList(pages: List<Page>, nav: Nav, color: Int, onAdd: () -> Unit, modifier: Modifier) {
@@ -220,7 +221,7 @@ private fun PageList(pages: List<Page>, nav: Nav, color: Int, onAdd: () -> Unit,
                 )
             }
         }
-        TextButton(onAdd, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Add, null); Text("Sayfa ekle", Modifier.padding(start = 4.dp)) }
+        TextButton(onAdd, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Add, null); Text(t("Sayfa ekle"), Modifier.padding(start = 4.dp)) }
     }
 }
 
@@ -231,14 +232,14 @@ private fun PageTitle(state: PageState, modifier: Modifier) {
     BasicTextField(
         title,
         { state.update { page -> page.copy(title = it) } },
-        modifier.padding(vertical = 8.dp).semantics { contentDescription = "Sayfa başlığı" },
+        modifier.padding(vertical = 8.dp).semantics { contentDescription = t("Sayfa başlığı") },
         singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge.copy(color = scheme.onSurface),
         cursorBrush = SolidColor(scheme.primary),
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
         decorationBox = { field ->
             Box {
-                if (title.isEmpty()) Text("Başlık", style = MaterialTheme.typography.titleLarge, color = scheme.outline)
+                if (title.isEmpty()) Text(t("Başlık"), style = MaterialTheme.typography.titleLarge, color = scheme.outline)
                 field()
             }
         },
