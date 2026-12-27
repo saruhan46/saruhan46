@@ -249,7 +249,7 @@ fun MapEditorScreen(map: MindMap, repo: Repository, nav: Nav) {
         session.refresh()
         name(id, true)
     }
-    val back = { finishNaming(); nav.mapId = null }
+    val back = { finishNaming(); nav.mapId = null; nav.folderId = map.folderId }
     BackHandler { if (naming != null) finishNaming() else if (selected != null) selected = null else back() }
 
     LaunchedEffect(placed) { if (placed.none { it.node.id == selected }) selected = null }

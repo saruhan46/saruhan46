@@ -160,7 +160,18 @@ main { flex: 1; min-width: 0; }
 .thumb { display: block; width: 100%; height: 130px; margin-bottom: 12px; }
 .thumb .root { fill: var(--root); }
 .map .cardface span { display: block; font: 600 17px/1.3 var(--title); padding-right: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map > .tool { position: absolute; right: 8px; bottom: 6px; color: var(--soft); }
+.cardtools { position: absolute; right: 8px; bottom: 6px; display: flex; color: var(--soft); }
+.map .cardface span { padding-right: 84px; }
+.folder { background: linear-gradient(135deg, color-mix(in srgb, var(--neon) 30%, transparent), color-mix(in srgb, var(--neon) 6%, transparent)); border-color: color-mix(in srgb, var(--neon) 80%, transparent); box-shadow: 0 0 20px color-mix(in srgb, var(--neon) 35%, transparent); }
+.folder .cardface span { padding-right: 126px; } .folder .cardface small { color: var(--soft); }
+.peek { display: flex; align-items: center; gap: 14px; height: 122px; margin-bottom: 4px; } .peek > div { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.peek .emblem { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, var(--color), var(--end)); } .peek .emblem .icon { width: 36px; height: 36px; }
+.peek .thumb { height: 52px; margin: 0; padding: 7px; border-radius: 12px; background: var(--field); }
+.picks { display: grid; max-height: 55vh; overflow: auto; }
+.pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 12px; text-align: left; cursor: pointer; }
+.pick:hover:not(:disabled) { background: var(--field); } .pick:disabled { opacity: .6; cursor: default; }
+.pick .icon { color: var(--neon); flex: none; } .pick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .pick small { color: var(--soft); }
+.dialog .pick input { width: 20px; height: 20px; flex: none; accent-color: #0F766E; }
 .books { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .book {
   position: relative; aspect-ratio: 3 / 4; padding: 20px 18px 18px 34px; display: flex; flex-direction: column; color: #fff; border-radius: 10px 20px 20px 10px; overflow: hidden; transition: transform .2s, box-shadow .2s;
@@ -256,7 +267,7 @@ main { flex: 1; min-width: 0; }
 .dialog header { display: flex; align-items: center; padding: 18px 16px 8px 22px; } .dialog h2 { flex: 1; font-size: 21px; }
 .dialog .body { padding: 8px 22px; display: grid; gap: 14px; }
 .dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px 18px; }
-.dialog input:not([type=radio]), .dialog textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); resize: vertical; }
+.dialog input:not([type=radio], [type=checkbox]), .dialog textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); resize: vertical; }
 .dialog input:focus, .dialog textarea:focus { outline: 0; border-color: var(--neon0); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pair label { display: grid; gap: 5px; font-size: 14px; color: var(--soft); }
 .choice { border: 0; padding: 0; display: flex; } .choice legend { font-size: 14px; color: var(--soft); padding-bottom: 5px; }
@@ -276,7 +287,7 @@ main { flex: 1; min-width: 0; }
   .frame { flex-direction: column-reverse; }
   .rail { width: 100%; flex-direction: row; justify-content: space-around; padding: 6px 4px; gap: 0; } .rail .space { display: none; } .rail .tool { width: 36px; } .rail .pill { width: 46px; height: 30px; }
   main { min-height: 0; }
-  .top { padding: 10px 12px; } .top::after { left: 12px; right: 12px; } .top h1 { font-size: 22px; min-width: 60%; }
+  .top { padding: 10px 12px; } .actions { gap: 4px; } .actions .button { padding: 0 11px; } .top::after { left: 12px; right: 12px; } .top h1 { font-size: 22px; min-width: 60%; }
   .split, .split.narrow { grid-template-columns: 1fr; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); padding: 10px 12px; }
   .hud { width: 84px; height: 84px; } .day { padding: 12px; }
   .plan, .grid { padding: 10px 12px; } .plan.pano { grid-template-columns: repeat(3, 76vw); }

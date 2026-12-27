@@ -95,6 +95,49 @@ class RepositoryTest {
         assertEquals(task, changes.last().second)
     }
 
+    @Test fun `maps and folders move, and never into themselves`() = runBlocking {
+        val outer = MapFolder(title = "Çalışma"); val inner = MapFolder(title = "BKÜ", parentId = outer.id)
+        repo.save(outer); repo.save(inner)
+        val map = repo.createMap("Harita", inner.id); val other = repo.createMap("Diğer", "yok")
+        repo.moveFolder(outer.id, inner.id); repo.moveFolder(outer.id, outer.id)
+        repo.moveMaps(listOf(other.id), outer.id)
+        repo.renameFolder(inner.id, "BKÜ 2")
+        assertEquals(outer.id, repo.map(other.id)!!.folderId)
+        assertEquals(listOf("Çalışma" to 0, "BKÜ 2" to 1), repo.folders.first().tree().map { it.first.title to it.second })
+        // Saving from an editor opened before the move does not take the map back.
+        repo.saveMap(other, repo.nodesOf(other.id))
+        repo.moveMaps(listOf(map.id), null)
+        repo.saveMap(map, repo.nodesOf(map.id))
+        assertEquals(outer.id, repo.map(other.id)!!.folderId); assertNull(repo.map(map.id)!!.folderId)
+    }
+
+    @Test fun `deleting a folder keeps what it held, one level up`() = runBlocking {
+        val a = MapFolder(title = "a"); val b = MapFolder(title = "b", parentId = a.id); val c = MapFolder(title = "c", parentId = b.id)
+        listOf(a, b, c).forEach(repo::save)
+        val map = repo.createMap("Harita", b.id)
+        repo.deleteFolder(b.id)
+        assertEquals(a.id, repo.map(map.id)!!.folderId)
+        assertEquals(mapOf("a" to null, "c" to a.id), repo.folders.first().associate { it.title to it.parentId })
+        repo.deleteFolder(a.id)
+        assertNull(repo.map(map.id)!!.folderId)
+        assertEquals(1, repo.nodesOf(map.id).size)
+    }
+
+    @Test fun `a backup from before folders still restores, and one with a broken folder does not`() = runBlocking {
+        val folder = MapFolder(title = "K"); repo.save(folder); repo.createMap("Harita", folder.id)
+        val out = ByteArrayOutputStream(); repo.exportTo(out)
+        val text = out.toString("UTF-8")
+        val before = db.dao().snapshot()
+        repo.importFrom(text.byteInputStream()); assertEquals(before, db.dao().snapshot())
+        val loop = text.replace("\"title\":\"K\"", "\"title\":\"K\",\"parentId\":\"${folder.id}\"")
+        assertNotEquals(text, loop)
+        assertTrue(runCatching { repo.importFrom(loop.byteInputStream()) }.isFailure)
+        val old = text.replace(Regex(",\"folders\":\\[.*]"), "").replace(",\"folderId\":\"${folder.id}\"", "")
+        assertFalse(old.contains("folder"))
+        repo.importFrom(old.byteInputStream())
+        assertEquals(null, repo.maps.first().single().folderId); assertTrue(repo.folders.first().isEmpty())
+    }
+
     @Test fun `important tasks come first, then earlier reminders`() = runBlocking {
         repo.save(Task(title = "3", createdAt = 1)); repo.save(Task(title = "4", createdAt = 2, priority = Priority.LOW))
         repo.save(Task(title = "2", createdAt = 3, reminderMinute = 60)); repo.save(Task(title = "1", createdAt = 4, priority = Priority.HIGH))

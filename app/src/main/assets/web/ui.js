@@ -43,7 +43,7 @@ async function call(path, options) {
 export const get = path => call(path);
 export const post = (path, body, more) =>
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...more });
-export const send = (path, file) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+export const send = (path, file, headers) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', ...headers }, body: file });
 
 const strip = h('div', { class: 'banner', role: 'status', hidden: true });
 document.body.append(strip);

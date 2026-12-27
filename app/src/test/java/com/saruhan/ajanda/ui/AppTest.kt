@@ -71,6 +71,39 @@ class AppTest {
         assertEquals(1, runBlocking { app.dao.allMaps().size })
     }
 
+    @Test fun `maps are put in folders, and stay when the folder goes`() {
+        val first = app.repository.createMap("İstigal izni"); val second = app.repository.createMap("Ruhsat")
+        fun maps() = runBlocking { app.dao.allMaps() }
+        fun name(text: String, confirm: String) { rule.onNodeWithText("Ad").performTextInput(text); rule.onNodeWithText(confirm).performClick() }
+        rule.onNodeWithText("Harita").performClick()
+        until { shown("Ruhsat") }
+        // Into a folder made on the way.
+        rule.onNodeWithContentDescription("İstigal izni haritası için işlemler").performClick()
+        rule.onNodeWithText("Klasöre taşı").performClick()
+        rule.onNodeWithText("Yeni klasöre").performClick(); name("BKÜ", "Oluştur ve taşı")
+        until { shown("BKÜ") && !shown("İstigal izni") }
+        rule.onNodeWithText("BKÜ").performClick()
+        until { shown("İstigal izni") && !shown("Ruhsat") }
+        rule.onNodeWithContentDescription("Diğer işlemler").performClick()
+        rule.onNodeWithText("Mevcut haritaları getir").performClick()
+        rule.onNodeWithText("Ruhsat").performClick(); rule.onNodeWithText("Getir").performClick()
+        until { shown("Ruhsat") }
+        assertEquals(1, maps().map { it.folderId }.toSet().size)
+        // A map opened from the folder leads back to it.
+        rule.onNodeWithText("Ruhsat").performClick()
+        until { rule.onAllNodesWithTagCount("map") == 1 }
+        rule.onNodeWithContentDescription("Haritalara dön").performClick()
+        until { shown("BKÜ") && shown("İstigal izni") }
+        rule.onNodeWithText("Yeni klasör").performClick(); name("Alt", "Oluştur")
+        until { shown("Alt") }
+        rule.onNodeWithText("Alt").performClick(); until { shown("Bu klasör boş") }
+        rule.onNodeWithContentDescription("Üst klasöre dön").performClick(); until { shown("Ruhsat") }
+        rule.onNodeWithContentDescription("Diğer işlemler").performClick()
+        rule.onNodeWithText("Klasörü sil").performClick(); rule.onNodeWithText("Sil").performClick()
+        until { shown("Haritalar") && shown("Alt") && shown("Ruhsat") }
+        assertEquals(setOf(first.id, second.id), maps().map { it.id }.toSet()); assertTrue(maps().all { it.folderId == null })
+    }
+
     @Test fun `finger drawing is opt-in, and undo removes it`() {
         until { rule.onAllNodesWithTagCount("page") == 1 }
         val page = rule.onNodeWithTag("page")

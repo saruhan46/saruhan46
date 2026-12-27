@@ -66,6 +66,8 @@ class Nav {
     var mapId by mutableStateOf<String?>(null)
     /** A branch to centre on when the map opens. */
     var focusNodeId by mutableStateOf<String?>(null)
+    /** The folder of maps being looked at; null for the top. */
+    var folderId by mutableStateOf<String?>(null)
     var notebookId by mutableStateOf<String?>(null)
     var pageId by mutableStateOf<String?>(null)
     /** The task being edited or created. */
@@ -77,12 +79,12 @@ class Nav {
 
     companion object {
         val Saver = listSaver<Nav, String?>(
-            { listOf(it.section.name, it.day.toString(), it.mapId, it.notebookId, it.pageId) },
+            { listOf(it.section.name, it.day.toString(), it.mapId, it.notebookId, it.pageId, it.folderId) },
             { saved ->
                 Nav().apply {
                     section = Section.valueOf(saved[0]!!)
                     day = LocalDate.parse(saved[1])
-                    mapId = saved[2]; notebookId = saved[3]; pageId = saved[4]
+                    mapId = saved[2]; notebookId = saved[3]; pageId = saved[4]; folderId = saved.getOrNull(5)
                 }
             },
         )
@@ -158,7 +160,7 @@ fun AppRoot(repo: Repository, settings: Settings, editors: Editors, web: WebLink
             if (showSettings) SettingsDialog(
                 repo, settings,
                 onRestored = {
-                    nav.mapId = null; nav.notebookId = null; nav.pageId = null
+                    nav.mapId = null; nav.folderId = null; nav.notebookId = null; nav.pageId = null
                     editors.clear()
                     generation++
                 },

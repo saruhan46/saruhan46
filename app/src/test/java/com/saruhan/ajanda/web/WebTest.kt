@@ -129,6 +129,28 @@ class WebTest {
         assertEquals(listOf("Konu", "Webden"), open.editor.nodes.map { it.text })
     }
 
+    @Test fun `folders are made, filled and emptied, also under an open map`() {
+        enter()
+        fun id(answer: Answer) = answer.json["id"]!!.jsonPrimitive.content
+        val folder = id(call("/api/folder/new", """{"title":"BKÜ"}"""))
+        val inner = id(call("/api/folder/new", """{"title":"İzinler","to":"$folder"}"""))
+        val map = id(call("/api/map/new", """{"title":"Konu","to":"$inner"}"""))
+        fun place() = call("/api/maps").json["maps"]!!.jsonArray.single().jsonObject["folder"]!!.jsonPrimitive.contentOrNull
+        assertEquals(inner, place())
+        val root = call("/api/map/$map").json["nodes"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content
+        assertEquals(200, call("/api/map/move", """{"ids":["$map"],"to":"$folder"}""").status)
+        assertEquals(200, call("/api/map/edit", """{"id":"$map","op":"child","node":"$root","text":"Dal"}""").status)
+        assertEquals(folder, place())
+        call("/api/folder/move", """{"ids":["$folder"],"to":"$inner"}""")
+        assertEquals(400, call("/api/folder/new", """{"title":" "}""").status)
+        assertEquals(400, call("/api/folder/move", """{"ids":[]}""").status)
+        call("/api/folder/rename", """{"id":"$inner","title":"Yeni"}""")
+        call("/api/folder/delete", """{"id":"$folder"}""")
+        assertNull(place())
+        val left = call("/api/maps").json["folders"]!!.jsonArray.single().jsonObject
+        assertEquals("Yeni", left["title"]!!.jsonPrimitive.content)
+    }
+
     @Test fun `a deleted page does not come back`() {
         enter()
         val page = call("/api/notebook/new", """{"title":"Defter"}""").json["id"]!!.jsonPrimitive.content

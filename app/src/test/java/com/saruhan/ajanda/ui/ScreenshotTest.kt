@@ -76,6 +76,13 @@ abstract class Screens(private val name: String, private val theme: ThemeChoice)
         }
         repo.saveMap(map, e.nodes)
         repo.createMap("Tatil planı")
+        val folder = MapFolder(title = "BKÜ başvuruları", color = 4); repo.save(folder); repo.save(MapFolder(title = "Eski sürümler", parentId = folder.id, color = 3))
+        listOf("Ruhsat başvurusu", "İstigal izni").forEach { name ->
+            val m = repo.createMap(name, folder.id)
+            val f = MapEditor(listOf(MapNode(mapId = m.id, parentId = null, text = name))) { NodeSize(140f, 43f) }
+            repeat(6) { f.addChild(f.root.id, "Madde ${it + 1}") }
+            repo.saveMap(m, f.nodes)
+        }
     }
 
     @Test fun all() {
@@ -98,6 +105,11 @@ abstract class Screens(private val name: String, private val theme: ThemeChoice)
             rule.onNodeWithText("Vazgeç").performClick()
         }
         rule.onNodeWithText("Harita").performClick(); until("Tatil planı"); shot("3-haritalar")
+        rule.onNodeWithText("BKÜ başvuruları").performClick(); until("Ruhsat başvurusu"); shot("3-klasor")
+        rule.onNodeWithContentDescription("Ruhsat başvurusu haritası için işlemler").performClick()
+        rule.onNodeWithText("Klasöre taşı").performClick(); until("Şu an burada"); shot("3-tasi")
+        rule.onNodeWithText("Vazgeç").performClick()
+        rule.onNodeWithContentDescription("Üst klasöre dön").performClick(); until("Yeni ürün lansmanı")
         rule.onNodeWithText("Yeni ürün lansmanı").performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("map")).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()

@@ -3,7 +3,7 @@
 Android tabletler için zihin haritası, iş planı ve sayfalı not defterini birleştiren ajanda. Xiaomi Pad 7 Pro düşünülerek yapıldı; internet ve hesap gerektirmez.
 
 - **Bugün:** günün görevleri ve ajanda sayfası yan yana; günler arasında kaydırılır.
-- **Harita:** dal ekleme, sürükleme, renk, görsel, ışıklı hareketli çizgiler, daraltma, yakınlaştırma, geri alma. Bir dal göreve veya nota dönüşür ve ona bağlı kalır. **Dosyadan ekle** ile FreeMind, Freeplane ve Docear haritaları (`.mm`, ya da birkaçını içeren `.zip`) mevcutların yanına eklenir; dalların metni, yönü ve daraltılmış hâli alınır.
+- **Harita:** dal ekleme, sürükleme, renk, görsel, ışıklı hareketli çizgiler, daraltma, yakınlaştırma, geri alma. Bir dal göreve veya nota dönüşür ve ona bağlı kalır. **Dosyadan ekle** ile FreeMind, Freeplane ve Docear haritaları (`.mm`, ya da birkaçını içeren `.zip`) mevcutların yanına eklenir; dalların metni, yönü ve daraltılmış hâli alınır. Haritalar iç içe olabilen klasörlerde toplanır; klasör silinince içindekiler bir üst düzeye çıkar.
 - **Plan:** hafta, ay ve pano; tarih, öncelik, hatırlatma. Panoda kartı basılı tutup sürükleyin.
 - **Notlar:** defterler ve sayfalar; klavye ve kalem aynı sayfada; çizgili, kareli, noktalı veya düz kâğıt.
 - **Web:** aynı ağdaki bir bilgisayarın tarayıcısından haritalar, plan ve notlar üzerinde aynı işlemler.

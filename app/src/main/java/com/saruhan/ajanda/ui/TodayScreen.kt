@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.saruhan.ajanda.core.Page
@@ -90,12 +91,15 @@ fun TodayScreen(repo: Repository, settings: Settings, nav: Nav, pen: PenState) {
         HorizontalPager(pager, Modifier.weight(1f)) { index ->
             val day = index + FIRST_DAY
             BoxWithConstraints(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                val list = @Composable { m: Modifier -> DayTasks(day, today.toEpochDay(), tasks, repo, nav, m) }
+                // Stacked, as in portrait, the tasks get a low panel with the ring beside the list rather than above it.
+                val stacked = maxWidth <= maxHeight
+                val ringWidth = if (!stacked) null else if (maxWidth > 560.dp) 170.dp else 116.dp
+                val list = @Composable { m: Modifier -> DayTasks(day, today.toEpochDay(), tasks, repo, nav, ringWidth, m) }
                 val note = @Composable { m: Modifier ->
                     Box(m) { rememberPageState(Page.journal(day).id)?.let { PageEditor(it, pen, settings) } }
                 }
                 val listWidth = (maxWidth * .36f).coerceAtMost(420.dp)
-                if (maxWidth > maxHeight) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
+                if (!stacked) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
                     list(Modifier.width(listWidth).fillMaxHeight())
                     note(Modifier.weight(1f).fillMaxHeight())
                 } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
@@ -108,32 +112,27 @@ fun TodayScreen(repo: Repository, settings: Settings, nav: Nav, pen: PenState) {
 }
 
 @Composable
-private fun DayTasks(day: Long, today: Long, tasks: List<Task>, repo: Repository, nav: Nav, modifier: Modifier) {
+private fun DayTasks(day: Long, today: Long, tasks: List<Task>, repo: Repository, nav: Nav, ringWidth: Dp?, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val mine = tasks.filter { it.day == day }.sortedBy { it.status == Status.DONE }
     val late = if (day == today) tasks.filter { it.day != null && it.day < day && it.status != Status.DONE } else emptyList()
-    BoxWithConstraints(modifier.glass()) {
-        // A low panel, as in portrait, has the ring beside the list rather than above it.
-        val beside = maxWidth > maxHeight
-        val ringWidth = if (maxWidth > 560.dp) 170.dp else 116.dp
-        val date = LocalDate.ofEpochDay(day)
-        Row {
-            if (beside) DayHud(date, mine, true, Modifier.width(ringWidth).align(Alignment.CenterVertically))
-            Column(Modifier.weight(1f)) {
-                LazyColumn(
-                    Modifier.weight(1f).padding(horizontal = 10.dp),
-                    contentPadding = PaddingValues(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (!beside) item { DayHud(date, mine, false) }
-                    if (late.isNotEmpty()) {
-                        item { ListTitle("Geciken", scheme.tertiary) }
-                        items(late, { it.id }) { TaskRow(it, true, { repo.save(it.toggled()) }, { nav.editing = it }) }
-                    }
-                    if (late.isNotEmpty() && mine.isNotEmpty()) item { ListTitle("Bugünün görevleri", scheme.onSurfaceVariant) }
-                    items(mine, { it.id }) { TaskRow(it, false, { repo.save(it.toggled()) }, { nav.editing = it }) }
+    val date = LocalDate.ofEpochDay(day)
+    Row(modifier.glass()) {
+        if (ringWidth != null) DayHud(date, mine, true, Modifier.width(ringWidth).align(Alignment.CenterVertically))
+        Column(Modifier.weight(1f)) {
+            LazyColumn(
+                Modifier.weight(1f).padding(horizontal = 10.dp),
+                contentPadding = PaddingValues(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (ringWidth == null) item { DayHud(date, mine, false) }
+                if (late.isNotEmpty()) {
+                    item { ListTitle("Geciken", scheme.tertiary) }
+                    items(late, { it.id }) { TaskRow(it, true, { repo.save(it.toggled()) }, { nav.editing = it }) }
                 }
-                QuickAdd { repo.save(Task(title = it, day = day)) }
+                if (late.isNotEmpty() && mine.isNotEmpty()) item { ListTitle("Bugünün görevleri", scheme.onSurfaceVariant) }
+                items(mine, { it.id }) { TaskRow(it, false, { repo.save(it.toggled()) }, { nav.editing = it }) }
             }
+            QuickAdd { repo.save(Task(title = it, day = day)) }
         }
     }
 }

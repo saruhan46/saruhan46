@@ -5,7 +5,7 @@ import {
 import { MapView } from './map.js';
 import { PageView } from './page.js';
 
-const store = { tasks: null, maps: null, links: [], notebooks: null, pages: [] };
+const store = { tasks: null, maps: null, folders: [], links: [], notebooks: null, pages: [] };
 const STATUS = { TODO: 'Yapılacak', DOING: 'Yapılıyor', DONE: 'Bitti' };
 const PRIORITY = { LOW: 'Düşük', NORMAL: 'Normal', HIGH: 'Yüksek' };
 const STATUS_COLOR = { TODO: 3, DOING: 2, DONE: 5 };
@@ -42,7 +42,11 @@ const taskCard = (task, dated) => h('button', {
 }, h('span', { class: 'title' }, task.title), meta(task, dated));
 
 /** Lets a task card be dropped on [el]. */
-function dropTarget(el, change) {
+const dropTarget = (el, change) => dropZone(el, id => {
+  const task = store.tasks.find(t => t.id === id);
+  if (task) saveTask({ ...task, ...change });
+});
+function dropZone(el, onDrop) {
   let depth = 0;
   const lit = on => el.classList.toggle('aimed', on);
   el.addEventListener('dragenter', () => { depth++; lit(true); });
@@ -50,8 +54,7 @@ function dropTarget(el, change) {
   el.addEventListener('dragover', e => e.preventDefault());
   el.addEventListener('drop', e => {
     e.preventDefault(); depth = 0; lit(false);
-    const task = store.tasks.find(t => t.id === e.dataTransfer.getData('text/plain'));
-    if (task) saveTask({ ...task, ...change });
+    onDrop(e.dataTransfer.getData('text/plain'));
   });
   return el;
 }
@@ -210,31 +213,105 @@ function thumbnail(nodes) {
     nodes.map(n => s('rect', { x: n.x - 50, y: n.y - 17, width: 100, height: 34, rx: 17, class: n.parent < 0 ? 'root' : '', fill: `url(#branch${n.color % 8})` })));
 }
 
-function mapGrid() {
+/** Folders below their parents with their depth, leaving out [without] and all it holds. */
+const folderTree = (without, parent = null, depth = 0) => store.folders.filter(f => f.parentId === parent && f.id !== without)
+  .flatMap(f => [[f, depth], ...folderTree(without, f.id, depth + 1)]);
+const toFolder = id => go('harita', id && 'klasor', id);
+const newFolder = (parent, label, then) => askName('Yeni klasör', '', label, title => attempt(async () => {
+  const { id } = await post('folder/new', { title, to: parent });
+  then?.(id);
+}));
+
+/** Asks for a folder, the top (null) or a new one, made in [parent]. */
+function pickFolder(title, tree, current, parent, onPick) {
+  const row = (name, color, label, depth, id, onclick) => h('button', {
+    type: 'button', class: 'pick', disabled: id === current, style: { '--neon': color, paddingLeft: `${12 + 22 * Math.min(depth, 6)}px` },
+    onclick: () => { box.close(); onclick(); },
+  }, icon(name), h('span', null, label), id === current && h('small', null, 'Şu an burada'));
+  const box = dialog(title, h('div', { class: 'picks' },
+    row('map', NEON[0], 'Haritalar (klasörsüz)', 0, null, () => onPick(null)),
+    tree.map(([f, depth]) => row('folder', NEON[f.color % 8], f.title, depth, f.id, () => onPick(f.id))),
+    row('add', NEON[0], 'Yeni klasöre', 0, undefined, () => newFolder(parent, 'Oluştur ve taşı', onPick))), cancel());
+}
+
+function fetchMaps(folder) {
+  const others = store.maps.filter(m => m.folder !== folder);
+  if (!others.length) return dialog('Hangi haritalar gelsin?', h('p', null, 'Bütün haritalar zaten bu klasörde.'), cancel('Tamam'));
+  const box = dialog('Hangi haritalar gelsin?', h('div', { class: 'picks' }, others.map(m => h('label', { class: 'pick' },
+    h('input', { type: 'checkbox', value: m.id }), h('span', null, m.title), h('small', null, store.folders.find(f => f.id === m.folder)?.title)))), [cancel(), submit('Getir')]);
+  box.querySelector('form').addEventListener('submit', () => {
+    const ids = [...box.querySelectorAll(':checked')].map(c => c.value);
+    if (ids.length) attempt(() => post('map/move', { ids, to: folder }));
+  });
+}
+
+const folderTools = (folder, onDeleted) => [
+  tool('edit', 'Klasörün adını değiştir', () => askName('Klasörün adı', folder().title, 'Kaydet', title => attempt(() => post('folder/rename', { id: folder().id, title })))),
+  tool('move', 'Klasörü taşı', () => pickFolder(`"${folder().title}" nereye taşınsın?`, folderTree(folder().id), folder().parentId, folder().parentId,
+    to => attempt(() => post('folder/move', { ids: [folder().id], to })))),
+  tool('delete', 'Klasörü sil', () => confirm('Klasör silinsin mi?', `Yalnızca "${folder().title}" klasörü silinir. İçindeki haritalar ve klasörler silinmez, bir üst düzeye taşınır.`, 'Sil',
+    () => attempt(async () => { const { id, parentId } = folder(); await post('folder/delete', { id }); onDeleted?.(parentId); }))),
+];
+
+function folderCard(folder) {
+  const maps = store.maps.filter(m => m.folder === folder.id), inner = store.folders.filter(f => f.parentId === folder.id).length;
+  const detail = [inner > 0 && `${inner} klasör`, (maps.length > 0 || !inner) && `${maps.length} harita`].filter(Boolean).join(', ');
+  return dropZone(h('article', { class: 'glass map folder', style: tint(folder.color % 8), draggable: 'true', ondragstart: e => drag(e, 'folder', folder.id) },
+    h('button', { type: 'button', class: 'cardface', onclick: () => toFolder(folder.id) },
+      h('div', { class: 'peek' }, h('i', { class: 'emblem' }, icon('folder')), h('div', null, maps.slice(0, 2).map(m => thumbnail(m.nodes)))),
+      h('span', null, folder.title), h('small', null, detail)),
+    h('div', { class: 'cardtools' }, folderTools(() => folder))), dropped => moveInto(dropped, folder.id));
+}
+const drag = (e, kind, id) => { e.dataTransfer.setData('text/plain', `${kind} ${id}`); e.dataTransfer.effectAllowed = 'move'; };
+function moveInto(dropped, to) {
+  const [kind, id] = dropped.split(' ');
+  if (id !== to && (kind === 'map' || kind === 'folder')) attempt(() => post(kind + '/move', { ids: [id], to }));
+}
+
+function mapGrid(folderId = null) {
+  let folder = store.folders.find(f => f.id === folderId);
+  if (!folder) folderId = null;
   const grid = h('div', { class: 'grid maps scroll' });
+  const title = h('span', null, 'Haritalar');
   const file = h('input', {
     type: 'file', multiple: true, hidden: true, onchange: async () => {
       let failed = false;
-      for (const f of [...file.files].reverse()) try { await send('map/import', f); } catch { failed = true; }
+      for (const f of [...file.files].reverse()) try { await send('map/import', f, folderId && { 'X-Folder': folderId }); } catch { failed = true; }
       file.value = '';
       if (failed) dialog('Dosya eklenemedi', h('p', null, 'Harita dosyası (.mm) ya da içinde harita dosyaları olan bir .zip seçin. Mevcut haritalarınız değişmedi.'), cancel('Tamam'));
     },
   });
-  const update = () => grid.replaceChildren(...(store.maps.length ? store.maps.map(map => h('article', { class: 'glass map' },
+  const mapCard = map => h('article', { class: 'glass map', draggable: 'true', ondragstart: e => drag(e, 'map', map.id) },
     h('button', { type: 'button', class: 'cardface', onclick: () => go('harita', map.id) }, thumbnail(map.nodes), h('span', null, map.title)),
-    tool('delete', `${map.title} haritasını sil`, () => confirm('Harita silinsin mi?', `"${map.title}" kalıcı olarak silinir. Dallardan oluşan görev ve notlar kalır.`, 'Sil',
-      () => attempt(() => post('map/delete', { id: map.id })))))) : [empty('Henüz harita yok', 'Ortaya bir konu yazın, dallara ayırın; dalları göreve ya da nota çevirin.')]));
-  update();
-  return {
-    update, el: h('section', { class: 'screen' }, header('Haritalar', file, button('Dosyadan ekle', () => file.click(), 'quiet'),
-      button('Yeni harita', () => askName('Yeni harita', '', 'Oluştur', title => attempt(async () => go('harita', (await post('map/new', { title })).id))), 'main', 'add')), grid),
+    h('div', { class: 'cardtools' },
+      tool('move', `${map.title} haritasını klasöre taşı`, () => pickFolder(`"${map.title}" nereye taşınsın?`, folderTree(), map.folder, folderId, to => attempt(() => post('map/move', { ids: [map.id], to })))),
+      tool('delete', `${map.title} haritasını sil`, () => confirm('Harita silinsin mi?', `"${map.title}" kalıcı olarak silinir. Dallardan oluşan görev ve notlar kalır.`, 'Sil',
+        () => attempt(() => post('map/delete', { id: map.id }))))));
+  const update = () => {
+    if (folderId) {
+      folder = store.folders.find(f => f.id === folderId);
+      if (!folder) return toFolder(null); // Deleted elsewhere.
+      title.textContent = folder.title;
+    }
+    const cards = [...store.folders.filter(f => f.parentId === folderId).map(folderCard), ...store.maps.filter(m => m.folder === folderId).map(mapCard)];
+    grid.replaceChildren(...(cards.length ? cards : [folderId
+      ? empty('Bu klasör boş', 'Yeni harita ile başlayın ya da Harita getir ile var olanları buraya alın.')
+      : empty('Henüz harita yok', 'Ortaya bir konu yazın, dallara ayırın; dalları göreve ya da nota çevirin.')]));
   };
+  const el = h('section', { class: 'screen' }, header(title, file,
+    folderId && folderTools(() => folder, toFolder), folderId && button('Harita getir', () => fetchMaps(folderId), 'quiet'),
+    button('Dosyadan ekle', () => file.click(), 'quiet'), button('Yeni klasör', () => newFolder(folderId, 'Oluştur'), 'quiet', 'folder'),
+    button('Yeni harita', () => askName('Yeni harita', '', 'Oluştur', name => attempt(async () => go('harita', (await post('map/new', { title: name, to: folderId })).id))), 'main', 'add')), grid);
+  // Things can also be dropped on the way back, to take them out of the folder.
+  if (folderId) el.querySelector('.top').prepend(dropZone(tool('back', 'Üst klasöre dön', () => toFolder(folder.parentId)), dropped => moveInto(dropped, folder.parentId)));
+  update();
+  return { update, el };
 }
 
 function mapScreen(id, focus) {
-  if (!id) return mapGrid();
+  if (!id || id === 'klasor') return mapGrid(focus);
   const view = new MapView(id, focus, {
-    back: () => go('harita'),
+    back: () => toFolder(store.maps.find(m => m.id === id)?.folder),
     openTask: async taskId => {
       // A task just made from a branch may be ahead of the list.
       if (!store.tasks.some(t => t.id === taskId)) await load('tasks');
@@ -333,7 +410,7 @@ function show() {
 
 async function load(kind) {
   if (kind === 'tasks') store.tasks = await get('tasks');
-  if (kind === 'maps') ({ maps: store.maps, links: store.links } = await get('maps'));
+  if (kind === 'maps') ({ maps: store.maps, folders: store.folders, links: store.links } = await get('maps'));
   if (kind === 'notes') ({ notebooks: store.notebooks, pages: store.pages } = await get('notes'));
 }
 

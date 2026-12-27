@@ -9,18 +9,20 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.saruhan.ajanda.core.MapFolder
 import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.Notebook
 import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.Stroke
 import com.saruhan.ajanda.core.Task
+import com.saruhan.ajanda.core.isWithin
 import kotlinx.coroutines.flow.Flow
 
 @Database(
-    entities = [Task::class, MindMap::class, MapNode::class, Notebook::class, Page::class, Stroke::class],
-    version = 2,
-    autoMigrations = [AutoMigration(1, 2)],
+    entities = [Task::class, MindMap::class, MapFolder::class, MapNode::class, Notebook::class, Page::class, Stroke::class],
+    version = 3,
+    autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)],
 )
 abstract class Db : RoomDatabase() {
     abstract fun dao(): AjandaDao
@@ -56,7 +58,9 @@ interface AjandaDao {
 
     @Transaction
     suspend fun saveMap(map: MindMap, nodes: List<MapNode>) {
-        putMap(map)
+        // An open editor does not know if its map was moved meanwhile.
+        val stored = map(map.id)
+        putMap(map.copy(folderId = if (stored != null) stored.folderId else known(map.folderId)))
         removeNodes(map.id)
         putNodes(nodes)
     }
@@ -68,6 +72,40 @@ interface AjandaDao {
     suspend fun deleteMap(id: String) {
         removeNodes(id)
         removeMap(id)
+    }
+
+    @Query("SELECT * FROM map_folder") fun folders(): Flow<List<MapFolder>>
+    @Query("SELECT * FROM map_folder") suspend fun allFolders(): List<MapFolder>
+    @Upsert suspend fun putFolder(folder: MapFolder)
+    @Query("UPDATE map_folder SET title = :title WHERE id = :id") suspend fun renameFolder(id: String, title: String)
+    @Query("UPDATE map_folder SET parentId = :to WHERE id = :id") suspend fun setParent(id: String, to: String?)
+    @Query("UPDATE mind_map SET folderId = :to WHERE id = :id") suspend fun setFolder(id: String, to: String?)
+    @Query("UPDATE map_folder SET parentId = :to WHERE parentId = :from") suspend fun moveFolders(from: String, to: String?)
+    @Query("UPDATE mind_map SET folderId = :to WHERE folderId = :from") suspend fun moveMaps(from: String, to: String?)
+    @Query("DELETE FROM map_folder WHERE id = :id") suspend fun removeFolder(id: String)
+
+    /** [id], or the top if that folder is gone. */
+    suspend fun known(id: String?) = id?.takeIf { allFolders().any { folder -> folder.id == it } }
+
+    @Transaction
+    suspend fun addFolder(folder: MapFolder) = putFolder(folder.copy(parentId = known(folder.parentId)))
+
+    @Transaction
+    suspend fun moveMaps(ids: List<String>, to: String?) = known(to).let { folder -> ids.forEach { setFolder(it, folder) } }
+
+    /** Does nothing if that would put the folder inside itself. */
+    @Transaction
+    suspend fun moveFolder(id: String, to: String?) {
+        if (!allFolders().isWithin(to, id)) setParent(id, known(to))
+    }
+
+    /** What the folder held moves up to where the folder was. */
+    @Transaction
+    suspend fun deleteFolder(id: String) {
+        val folder = allFolders().find { it.id == id } ?: return
+        moveFolders(id, folder.parentId)
+        moveMaps(id, folder.parentId)
+        removeFolder(id)
     }
 
     @Query("SELECT * FROM notebook ORDER BY createdAt") fun notebooks(): Flow<List<Notebook>>
@@ -112,6 +150,7 @@ interface AjandaDao {
 
     @Query("DELETE FROM task") suspend fun clearTasks()
     @Query("DELETE FROM mind_map") suspend fun clearMaps()
+    @Query("DELETE FROM map_folder") suspend fun clearFolders()
     @Query("DELETE FROM map_node") suspend fun clearNodes()
     @Query("DELETE FROM notebook") suspend fun clearNotebooks()
     @Query("DELETE FROM page") suspend fun clearPages()
@@ -119,12 +158,13 @@ interface AjandaDao {
 
     @Transaction
     suspend fun snapshot() =
-        Backup(1, allTasks(), allMaps(), allNodes(), allNotebooks(), allPages(), allStrokes())
+        Backup(1, allTasks(), allMaps(), allNodes(), allNotebooks(), allPages(), allStrokes(), allFolders())
 
     @Transaction
     suspend fun replaceAll(backup: Backup) {
-        clearTasks(); clearMaps(); clearNodes(); clearNotebooks(); clearPages(); clearStrokes()
+        clearTasks(); clearMaps(); clearFolders(); clearNodes(); clearNotebooks(); clearPages(); clearStrokes()
         backup.tasks.forEach { putTask(it) }
+        backup.folders.forEach { putFolder(it) }
         backup.maps.forEach { putMap(it) }
         putNodes(backup.nodes)
         backup.notebooks.forEach { putNotebook(it) }

@@ -2,6 +2,7 @@ package com.saruhan.ajanda.web
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.LightMode
@@ -39,10 +41,10 @@ import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
 import com.saruhan.ajanda.ui.MapIcons
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -60,7 +62,7 @@ internal fun webIcons(): String = buildJsonObject {
             "marker" to Icons.Rounded.BorderColor, "fit" to Icons.Rounded.CenterFocusStrong, "check" to Icons.Rounded.Check,
             "done" to Icons.Rounded.CheckBox, "open" to Icons.Rounded.CheckBoxOutlineBlank, "dark" to Icons.Rounded.DarkMode,
             "light" to Icons.Rounded.LightMode, "delete" to Icons.Rounded.Delete, "download" to Icons.Rounded.Download,
-            "edit" to Icons.Rounded.Edit, "flag" to Icons.Rounded.Flag, "paper" to Icons.Rounded.GridOn,
+            "edit" to Icons.Rounded.Edit, "folder" to Icons.Rounded.Folder, "move" to Icons.AutoMirrored.Rounded.DriveFileMove, "flag" to Icons.Rounded.Flag, "paper" to Icons.Rounded.GridOn,
             "bell" to Icons.Rounded.NotificationsNone, "child" to Icons.Rounded.SubdirectoryArrowRight,
             "sibling" to Icons.Rounded.VerticalAlignBottom, "fold" to Icons.Rounded.UnfoldLess, "unfold" to Icons.Rounded.UnfoldMore,
         ).forEach { (name, icon) -> put(name, svg(icon)) }

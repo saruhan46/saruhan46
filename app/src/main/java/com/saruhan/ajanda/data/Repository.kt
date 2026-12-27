@@ -1,12 +1,17 @@
 package com.saruhan.ajanda.data
 
 import com.saruhan.ajanda.core.InkChange
+import com.saruhan.ajanda.core.MapFolder
 import com.saruhan.ajanda.core.MapNode
 import com.saruhan.ajanda.core.MindMap
 import com.saruhan.ajanda.core.Notebook
 import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.Stroke
 import com.saruhan.ajanda.core.Task
+import java.io.InputStream
+import java.io.OutputStream
+import java.text.Collator
+import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,8 +19,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
-import java.io.OutputStream
 
 /**
  * All storage access. Writes are queued and run one at a time in call order, outliving the screen that
@@ -47,6 +50,8 @@ class Repository(
         list.sortedWith(compareByDescending<Task> { it.priority }.thenBy(nullsLast()) { it.reminderMinute })
     }
     val maps = dao.maps()
+    /** In alphabetical order. */
+    val folders = dao.folders().map { list -> list.sortedWith(compareBy(Collator.getInstance(Locale.forLanguageTag("tr"))) { it.title }) }
     val nodes = dao.nodes()
     val notebooks = dao.notebooks()
     val pages = dao.pages()
@@ -61,18 +66,18 @@ class Repository(
         onTaskChanged(id, null)
     }
 
-    fun createMap(title: String): MindMap {
-        val map = MindMap(title = title)
+    fun createMap(title: String, folderId: String? = null): MindMap {
+        val map = MindMap(title = title, folderId = folderId)
         saveMap(map, listOf(MapNode(mapId = map.id, parentId = null, text = title)))
         return map
     }
 
     /** Adds the maps in a file next to the existing ones, or throws and changes nothing. Returns how many. */
-    suspend fun addMaps(input: InputStream): Int {
+    suspend fun addMaps(input: InputStream, folderId: String? = null): Int {
         val maps = withContext(Dispatchers.IO) { readMaps(input) }
         val now = System.currentTimeMillis()
         // The newest map is listed first, so the file's order is kept by ageing each one a little.
-        inOrder { dao.addMaps(maps.mapIndexed { i, (map, nodes) -> map.copy(updatedAt = now - i) to nodes }) }
+        inOrder { dao.addMaps(maps.mapIndexed { i, (map, nodes) -> map.copy(updatedAt = now - i, folderId = folderId) to nodes }) }
         return maps.size
     }
 
@@ -80,6 +85,13 @@ class Repository(
     fun saveMap(map: MindMap, nodes: List<MapNode>) = write { dao.saveMap(map, nodes) }
     fun deleteMap(id: String) = write { dao.deleteMap(id) }
     suspend fun nodesOf(mapId: String): List<MapNode> = inOrder { dao.nodesOf(mapId) }
+
+    fun save(folder: MapFolder) = write { dao.addFolder(folder) }
+    fun renameFolder(id: String, title: String) = write { dao.renameFolder(id, title) }
+    fun moveFolder(id: String, to: String?) = write { dao.moveFolder(id, to) }
+    fun moveMaps(ids: List<String>, to: String?) = write { dao.moveMaps(ids, to) }
+    /** Keeps the maps and folders inside, one level up. */
+    fun deleteFolder(id: String) = write { dao.deleteFolder(id) }
 
     fun save(notebook: Notebook) = write { dao.putNotebook(notebook) }
     fun deleteNotebook(id: String) = write { dao.deleteNotebook(id) }

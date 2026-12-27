@@ -36,6 +36,8 @@ data class MindMap(
     @PrimaryKey val id: String = newId(),
     val title: String,
     val updatedAt: Long = System.currentTimeMillis(),
+    /** Changed only by moving the map; saving its contents leaves it be. */
+    val folderId: String? = null,
 )
 
 /** [x] and [y] are the offset of this node's centre from its parent's centre (absolute for the root). */

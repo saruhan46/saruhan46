@@ -3,6 +3,7 @@ package com.saruhan.ajanda.web
 import android.content.Context
 import com.saruhan.ajanda.R
 import com.saruhan.ajanda.core.MapEditor
+import com.saruhan.ajanda.core.MapFolder
 import com.saruhan.ajanda.core.NodeSize
 import com.saruhan.ajanda.core.Notebook
 import com.saruhan.ajanda.core.Page
@@ -18,6 +19,9 @@ import com.saruhan.ajanda.ui.PageState
 import com.saruhan.ajanda.ui.iconOf
 import com.saruhan.ajanda.ui.label
 import com.saruhan.ajanda.ui.suggestedIcon
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.awaitCancellation
@@ -35,20 +39,19 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileNotFoundException
 
 private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
 @Serializable private data class Login(val code: String)
 @Serializable private data class Id(val id: String)
 @Serializable private data class Title(val title: String, val id: String? = null)
+/** Something new called [title] in the folder [to], or things being moved there; the top without it. */
+@Serializable private data class Placed(val title: String = "", val to: String? = null, val ids: List<String> = emptyList())
 
 @Serializable private data class ThumbNode(val x: Float, val y: Float, val color: Int, val parent: Int)
-@Serializable private data class MapItem(val id: String, val title: String, val nodes: List<ThumbNode>)
+@Serializable private data class MapItem(val id: String, val title: String, val folder: String?, val nodes: List<ThumbNode>)
 @Serializable private data class Link(val target: String, val mapId: String, val nodeId: String)
-@Serializable private data class MapList(val maps: List<MapItem>, val links: List<Link>)
+@Serializable private data class MapList(val maps: List<MapItem>, val links: List<Link>, val folders: List<MapFolder>)
 
 @Serializable private data class NodeView(
     val id: String, val parentId: String?, val x: Float, val y: Float, val w: Float, val h: Float, val text: String, val lines: List<String>,
@@ -154,11 +157,21 @@ class WebApi(private val context: Context, private val repo: Repository, private
                 return ok(task)
             }
             "/api/task/delete" -> repo.deleteTask(request.json<Id>().id)
-            "/api/map/new" -> return ok(Id(repo.createMap(request.name()).id))
+            "/api/map/new" -> return request.json<Placed>().let { ok(Id(repo.createMap(name(it.title), it.to).id)) }
+            "/api/map/move" -> request.json<Placed>().let { repo.moveMaps(it.ids, it.to) }
+            "/api/folder/new" -> {
+                val body = request.json<Placed>()
+                val folder = MapFolder(title = name(body.title), parentId = body.to, color = repo.folders.first().size % BranchColors.size)
+                repo.save(folder)
+                return ok(Id(folder.id))
+            }
+            "/api/folder/rename" -> request.json<Title>().let { repo.renameFolder(it.id ?: throw HttpError(400), name(it.title)) }
+            "/api/folder/move" -> request.json<Placed>().let { repo.moveFolder(it.ids.singleOrNull() ?: throw HttpError(400), it.to) }
+            "/api/folder/delete" -> repo.deleteFolder(request.json<Id>().id)
             "/api/map/import" -> {
                 // Any type but this could be sent by a form on another site.
                 if (request.header("content-type") != "application/octet-stream") throw HttpError(415)
-                try { repo.addMaps(request.body(8_000_000).inputStream()) } catch (e: HttpError) { throw e } catch (_: Exception) { throw HttpError(400) }
+                try { repo.addMaps(request.body(8_000_000).inputStream(), request.header("x-folder")) } catch (e: HttpError) { throw e } catch (_: Exception) { throw HttpError(400) }
             }
             "/api/map/delete" -> request.json<Id>().id.let { repo.deleteMap(it); withContext(Dispatchers.Main) { editors.maps.drop(it) } }
             "/api/map/edit" -> return edit(request.json<MapOp>())
@@ -201,9 +214,10 @@ class WebApi(private val context: Context, private val repo: Repository, private
                 if (mine.none { it.parentId == null }) return@mapNotNull null
                 val placed = MapEditor(mine) { NodeSize(100f, 34f) }.placed()
                 val at = placed.withIndex().associate { (i, p) -> p.node.id to i }
-                MapItem(map.id, map.title, placed.map { ThumbNode(it.x, it.y, it.node.color, at[it.node.parentId] ?: -1) })
+                MapItem(map.id, map.title, map.folderId, placed.map { ThumbNode(it.x, it.y, it.node.color, at[it.node.parentId] ?: -1) })
             },
             nodes.flatMap { node -> listOfNotNull(node.taskId, node.pageId).map { Link(it, node.mapId, node.id) } },
+            repo.folders.first(),
         )
     }
 
@@ -304,7 +318,7 @@ class WebApi(private val context: Context, private val repo: Repository, private
         link.count(1)
         try {
             val lists = listOf(
-                repo.tasks.map { "tasks" }, combine(repo.maps, repo.nodes) { _, _ -> "maps" }, combine(repo.notebooks, repo.pages) { _, _ -> "notes" },
+                repo.tasks.map { "tasks" }, combine(repo.maps, repo.nodes, repo.folders) { _, _, _ -> "maps" }, combine(repo.notebooks, repo.pages) { _, _ -> "notes" },
             ).map { it.calm() }
             val open = editors.changes.map {
                 when (it) {
@@ -333,7 +347,8 @@ class WebApi(private val context: Context, private val repo: Repository, private
         return try { json.decodeFromString(text) } catch (_: SerializationException) { throw HttpError(400) }
     }
 
-    private fun Request.name() = json<Title>().title.trim().also { require(it.isNotEmpty() && it.length < 1000) }
+    private fun Request.name() = name(json<Title>().title)
+    private fun name(text: String) = text.trim().also { require(it.isNotEmpty() && it.length < 1000) }
 
     private inline fun <reified T> ok(value: T) = ok(json.encodeToString(value))
     private fun ok(text: String, vararg headers: Pair<String, String>) = Reply(200, "application/json", text.toByteArray(), headers.toMap())
