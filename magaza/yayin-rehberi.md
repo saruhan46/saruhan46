@@ -8,6 +8,15 @@ Menü adları Play Console'da zaman zaman değişir. Buradaki yanıtlar sürüm 
 
 Kişisel hesap 13 Kasım 2023'ten sonra açıldıysa, herkese açık yayından önce **en az 12 kişiyle 14 gün aralıksız kapalı test** gerekir ([Google'ın sayfası](https://support.google.com/googleplay/android-developer/answer/14151465)). Ayrılanlar olabileceği için 15 kişi kadar bulun.
 
+### Tacir (trader) beyanı
+
+Google her geliştiriciden AB/AEA ve Birleşik Krallık yasalarına göre "tacir" olup olmadığını beyan etmesini ister ([Google'ın sayfası](https://support.google.com/googleplay/android-developer/answer/17594752)). Yeni hesaplarda bu, hesap açılırken yapılır; eski hesaplar için son gün 1 Şubat 2027'dir.
+
+- **Tacir değilim:** Uygulamayı hobi olarak, ücretsiz ve hiçbir gelir elde etmeden yayınlıyorsanız genellikle uygun seçenek budur.
+- **Tacirim:** Uygulamayı işiniz ya da mesleğiniz kapsamında yayınlıyor veya ondan gelir elde ediyorsanız. İletişim bilgileriniz ve D-U-N-S numaranız mağazada görünür.
+
+Bu hukuki bir beyandır, kararı siz verirsiniz. Durumunuz değişirse beyanı güncelleyin.
+
 ## 2. Uygulamayı oluşturun
 
 **Uygulama oluştur:** ad `Ajanda: Zihin Haritası ve Plan`, dil Türkçe, tür Uygulama, Ücretsiz. Ücretsiz yayınlanan uygulama sonradan ücretli yapılamaz. Paket adı `com.saruhan.ajanda` da ilk yüklemeden sonra değişmez.
