@@ -66,3 +66,7 @@ python paket.py cikti                                       # kırpar, WebP'ye �
 
 
 `npm test` kuralları, sunucuyu, eksik görsel olup olmadığını ve bir bot ile bütün çağların oyun süresini sınar.
+
+## Android deneme APK'sı
+
+`android/yap.sh` oyunun internetsiz, tek kişilik sürümünü `android/cikti/caglar.apk` olarak üretir (komut dosyanın başında). `android/yerel.js` sunucunun yerini tutar: kurallar aynı `shared/rules.js` dosyasından gelir, kayıt telefonda durur, öteki şehirleri bilgisayar yönetir. İmza dosyasını depoya koymayın ama saklayın; aynı imza olmadan yeni sürüm eskisinin üstüne kurulmaz.
