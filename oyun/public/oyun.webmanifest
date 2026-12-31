@@ -1,0 +1,1 @@
+{ "name": "Çağlar", "short_name": "Çağlar", "start_url": "/", "display": "standalone", "background_color": "#23272c", "theme_color": "#23272c", "icons": [{ "src": "/ikon.svg", "sizes": "any", "type": "image/svg+xml" }] }
