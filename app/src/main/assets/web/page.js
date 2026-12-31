@@ -1,9 +1,13 @@
 // A page of writing and ink, 720 units wide at any size so that both stay aligned with the tablet.
+import { listKind, shiftList, toggleList, typedInList } from './lists.js';
 import { Failure, attempt, dialog, get, h, icon, post, s, shape, t, tool, banner } from './ui.js';
 
 const WIDTH = 720;
 const PAPERS = { LINED: t('Çizgili'), GRID: t('Kareli'), DOTTED: t('Noktalı'), BLANK: t('Düz') };
 const WIDTHS = [[1.6, t('İnce')], [2.6, t('Orta')], [4.5, t('Kalın')]];
+const LISTS = [['BULLET', 'bullets', t('Madde işaretleri')], ['NUMBER', 'numbers', t('Numaralandırma')], ['OUTLINE', 'tidy', t('Çok düzeyli liste')]];
+/** How far ink can go; the page itself has no end. */
+const FAR = 999_000;
 const INKS = [t('Mürekkep'), t('Mavi'), t('Kırmızı'), t('Yeşil'), t('Turuncu')];
 const ERASER = 'M16.24,3.56l4.95,4.94c0.78,0.79 0.78,2.05 0,2.84L12,20.53c-1.56,1.56 -4.09,1.56 -5.66,0L2.81,17c-0.78,-0.79 -0.78,-2.05 0,-2.84l10.6,-10.6c0.79,-0.78 2.05,-0.78 2.83,0zM4.22,15.58l3.54,3.53c0.78,0.79 2.04,0.79 2.83,0l3.53,-3.53 -4.95,-4.95 -4.95,4.95z';
 const TEXT = 'M5,4v3h5.5v12h3V7H19V4z';
@@ -65,7 +69,7 @@ const paint = stroke => stroke.highlighter
 export class PageView {
   constructor(id, titled) {
     Object.assign(this, { id, strokes: [], revision: -1, waiting: 0, chain: Promise.resolve(), dirty: {}, timers: {} });
-    this.text = h('textarea', { 'aria-label': t('Sayfa metni'), placeholder: t('Yazmak için tıklayın'), spellcheck: 'false', oninput: () => { this.later('text', this.text.value); this.stretch(); }, onblur: () => this.flush() });
+    this.text = h('textarea', { 'aria-label': t('Sayfa metni'), placeholder: t('Yazmak için tıklayın'), spellcheck: 'false', oninput: e => this.typing(e), onkeydown: e => this.key(e), onblur: () => this.flush() });
     this.title = titled && h('input', { type: 'text', class: 'pagetitle', placeholder: t('Başlık'), 'aria-label': t('Sayfa başlığı'), maxlength: 1000, oninput: () => this.later('title', this.title.value), onblur: () => this.flush() });
     this.ink = s('svg', { class: 'ink', 'aria-hidden': 'true' });
     this.live = s('g');
@@ -74,6 +78,12 @@ export class PageView {
     this.tools = h('span', { class: 'extra' });
     this.bar = h('div', { class: 'pagebar' });
     this.el = h('div', { class: 'page' }, titled ? h('div', { class: 'titlebar' }, this.title, this.tools) : null, this.bar, this.frame);
+    // The journal keeps its width, as in the app, where swiping sideways turns to another day.
+    this.wide = !id.startsWith('journal-');
+    this.frame.classList.toggle('wide', this.wide);
+    this.frame.addEventListener('scroll', () => this.size(), { passive: true });
+    this.marks = () => { if (document.activeElement === this.text) this.mark(); };
+    document.addEventListener('selectionchange', this.marks);
     this.toolbar();
     this.sizer = new ResizeObserver(() => this.stretch());
     this.sizer.observe(this.frame);
@@ -108,6 +118,7 @@ export class PageView {
       this.strokes = view.strokes.map(k => known.get(k.id) ?? { ...k, list: decode(k.points) });
       this.redraw();
     }
+    this.last = this.typed();
     this.toolbar();
     this.stretch();
   }
@@ -150,21 +161,86 @@ export class PageView {
       });
     }
   }
-  close() { this.flush({ keepalive: this.text.value.length < 15_000 }); this.closed = true; this.sizer.disconnect(); }
+  close() { this.flush({ keepalive: this.text.value.length < 15_000 }); this.closed = true; this.sizer.disconnect(); document.removeEventListener('selectionchange', this.marks); }
   /** For a page about to be deleted: nothing more is sent. */
   discard() { this.dirty = {}; this.gone = true; Object.values(this.timers).forEach(clearTimeout); }
 
+  // ---- Writing
+
+  typed() { return { text: this.text.value, start: this.text.selectionStart, end: this.text.selectionEnd }; }
+  typing(e) {
+    if (this.showing) return;
+    const now = this.typed();
+    // Undoing brings back a text as it was, lists and all.
+    if (!e.isComposing && !e.inputType?.startsWith('history')) this.show(typedInList(now, this.last ?? now));
+    this.last = this.typed();
+    this.later('text', this.text.value);
+    this.stretch();
+    this.mark();
+  }
+  /** Changes the text the way typing does, so that the browser can undo it. */
+  show({ text, start, end }) {
+    const old = this.text.value;
+    if (text !== old) {
+      let a = 0, z = 0;
+      while (a < Math.min(text.length, old.length) && text[a] === old[a]) a++;
+      while (z < Math.min(text.length, old.length) - a && text.at(-1 - z) === old.at(-1 - z)) z++;
+      const more = text.slice(a, text.length - z);
+      this.showing = true;
+      this.text.setSelectionRange(a, old.length - z);
+      if (!document.execCommand(more ? 'insertText' : 'delete', false, more) || this.text.value !== text) this.text.value = text;
+      this.showing = false;
+    }
+    this.text.setSelectionRange(start, end);
+  }
+  list(change) {
+    if (this.revision < 0) return;
+    if (pen.tool !== 'text') { pen.tool = 'text'; this.toolbar(); }
+    this.text.focus({ preventScroll: true });
+    this.show(change(this.typed()));
+    this.last = this.typed();
+    this.later('text', this.text.value);
+    this.stretch();
+    this.mark();
+  }
+  key(e) {
+    // Elsewhere the key goes on to the next field as usual.
+    if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || !listKind(this.typed())) return;
+    e.preventDefault();
+    this.list(typed => shiftList(typed, e.shiftKey ? -1 : 1));
+  }
+  mark() {
+    const kind = listKind(this.typed());
+    this.lists?.forEach((button, i) => i < LISTS.length ? button.setAttribute('aria-pressed', LISTS[i][0] === kind) : button.disabled = !kind);
+  }
+
+  // ---- Size
+
   stretch() {
-    const scale = this.frame.clientWidth / WIDTH;
-    if (!scale) return;
-    const ink = this.strokes.reduce((m, k) => Math.max(m, k.bottom ??= k.list.reduce((a, p) => Math.max(a, p[1]), 0)), 0);
+    if (!this.frame.clientWidth) return;
+    this.end = this.strokes.reduce(([x, y], k) => {
+      k.end ??= k.list.reduce((a, p) => [Math.max(a[0], p[0]), Math.max(a[1], p[1])], [0, 0]);
+      return [Math.max(x, k.end[0]), Math.max(y, k.end[1])];
+    }, [0, 0]);
     this.text.style.height = '0';
-    const height = Math.max(this.frame.clientHeight / scale, ink ? ink + 360 : 0, this.text.scrollHeight);
-    this.text.style.height = this.sheet.style.height = height + 'px';
-    this.sheet.style.transform = `scale(${scale})`;
-    this.sheet.parentElement.style.height = height * scale + 'px';
-    this.ink.setAttribute('viewBox', `0 0 ${WIDTH} ${height}`);
-    this.scale = scale;
+    this.words = this.text.scrollHeight;
+    this.text.style.height = this.words + 'px';
+    this.size(true);
+  }
+  /** The page reaches past its contents and past what is in view, so that scrolling never meets an end. */
+  size(always) {
+    const { clientWidth, clientHeight, scrollLeft, scrollTop } = this.frame, scale = clientWidth / WIDTH;
+    if (!scale || !this.end) return;
+    const reach = (at, view, contents) => Math.ceil(Math.max(contents + view / 2, (Math.floor(at / view) + 2) * view));
+    const view = clientHeight / scale;
+    const width = this.wide ? reach(scrollLeft / scale, WIDTH, this.end[0]) : WIDTH;
+    const height = reach(scrollTop / scale, view, Math.max(this.end[1], this.words - view / 2));
+    if (!always && width === this.width && height === this.height) return;
+    Object.assign(this, { width, height, scale });
+    Object.assign(this.sheet.style, { width: width + 'px', height: height + 'px', transform: `scale(${scale})` });
+    this.text.style.minHeight = height + 'px';
+    Object.assign(this.sheet.parentElement.style, { width: width * scale + 'px', height: height * scale + 'px' });
+    this.ink.setAttribute('viewBox', `0 0 ${width} ${height}`);
   }
 
   toolbar() {
@@ -178,7 +254,12 @@ export class PageView {
       h('select', { 'aria-label': t('Kalınlık'), title: t('Kalınlık'), onchange: e => { pen.width = +e.target.value; } }, WIDTHS.map(([w, name]) => h('option', { value: w, selected: w === pen.width }, name))),
       h('i', { class: 'divider' }),
       tool('undo', t('Çizimi geri al'), () => this.edit('undo'), { disabled: !this.canUndo }), tool('redo', t('Çizimi yinele'), () => this.edit('redo'), { disabled: !this.canRedo }),
-      h('select', { 'aria-label': t('Kâğıt'), title: t('Kâğıt'), onchange: e => this.edit('paper', { paper: e.target.value }) }, Object.entries(PAPERS).map(([key, name]) => h('option', { value: key, selected: key === this.paper }, name))));
+      h('select', { 'aria-label': t('Kâğıt'), title: t('Kâğıt'), onchange: e => this.edit('paper', { paper: e.target.value }) }, Object.entries(PAPERS).map(([key, name]) => h('option', { value: key, selected: key === this.paper }, name))),
+      h('i', { class: 'divider' }), ...this.lists = [
+        ...LISTS.map(([kind, name, label]) => tool(name, label, () => this.list(typed => toggleList(typed, kind)))),
+        tool('outdent', t('Girintiyi azalt'), () => this.list(typed => shiftList(typed, -1))), tool('indent', t('Girintiyi artır'), () => this.list(typed => shiftList(typed, 1))),
+      ]);
+    this.mark();
   }
 
   down(e) {
@@ -197,7 +278,7 @@ export class PageView {
     const put = ev => {
       const at = this.sheet.getBoundingClientRect();
       for (const c of ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev]) {
-        const p = [Math.min(780, Math.max(-40, (c.clientX - at.left) / this.scale)), Math.max(-40, (c.clientY - at.top) / this.scale), stylus ? Math.min(1, c.pressure) : .5];
+        const p = [Math.min(this.wide ? FAR : 780, Math.max(-40, (c.clientX - at.left) / this.scale)), Math.min(FAR, Math.max(-40, (c.clientY - at.top) / this.scale)), stylus ? Math.min(1, c.pressure) : .5];
         if (erasing) for (const k of this.strokes) {
           if (!gone.has(k.id) && hits(k.list, p[0], p[1], 10 + k.width / 2)) { gone.add(k.id); k.el.remove(); }
         } else if (!points.length || Math.hypot(points.at(-1)[0] - p[0], points.at(-1)[1] - p[1]) > .8) points.push(p);

@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "阅读隐私说明",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda 不收集任何个人数据，也不会向开发者或其他任何人发送数据。没有账户、广告或跟踪。",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "您写下的所有内容都保存在此设备上。卸载应用后会被删除；备份文件保存在哪里由您决定。",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "网络权限仅用于网页连接：开启后，可在同一网络的浏览器中显示此应用。通知权限用于提醒。"
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "网络权限仅用于网页连接：开启后，可在同一网络的浏览器中显示此应用。通知权限用于提醒。",
+"Madde işaretleri": "项目符号",
+"Numaralandırma": "编号",
+"Çok düzeyli liste": "多级列表",
+"Girintiyi azalt": "减少缩进",
+"Girintiyi artır": "增加缩进",
+"Sayfanın başına dön": "回到页面开头"
 }

@@ -90,8 +90,11 @@ private const val MAX_TEXT = 400_000 // A row must fit in SQLite's 2 MB window.
 private val Assets = mapOf(
     "/" to ("index.html" to "text/html; charset=utf-8"), "/app.css" to ("app.css" to "text/css; charset=utf-8"),
     "/app.js" to ("app.js" to "text/javascript; charset=utf-8"), "/map.js" to ("map.js" to "text/javascript; charset=utf-8"),
-    "/page.js" to ("page.js" to "text/javascript; charset=utf-8"), "/ui.js" to ("ui.js" to "text/javascript; charset=utf-8"),
+    "/page.js" to ("page.js" to "text/javascript; charset=utf-8"), "/lists.js" to ("lists.js" to "text/javascript; charset=utf-8"), "/ui.js" to ("ui.js" to "text/javascript; charset=utf-8"),
 )
+
+/** Pages have no end, but a stroke must still be on one. */
+private const val FAR = 1_000_000f
 
 /** What the browser can ask for. Edits to maps and pages go through the same editors as on the screen. */
 class WebApi(private val context: Context, private val repo: Repository, private val editors: Editors, private val link: WebLink) {
@@ -307,7 +310,7 @@ class WebApi(private val context: Context, private val repo: Repository, private
             "paper" -> state.update { it.copy(paper = op.paper) }
             "draw" -> {
                 val points = decodePoints(op.points)
-                require(points.size in 1..20_000 && points.all { it.x in -50f..800f && it.y in -50f..100_000f && it.pressure in 0f..1f })
+                require(points.size in 1..20_000 && points.all { it.x in -50f..FAR && it.y in -50f..FAR && it.pressure in 0f..1f })
                 return@withContext ok(view(state, drawn = state.draw(op.points, op.color.mod(5), op.width.coerceIn(1f, 8f), op.highlighter)))
             }
             "erase" -> state.remove(op.strokes)

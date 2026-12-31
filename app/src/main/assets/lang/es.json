@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "Leer el aviso de privacidad",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda no recopila datos personales ni envía nada al desarrollador ni a nadie más. No hay cuentas, anuncios ni seguimiento.",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Todo lo que escribes se queda en este dispositivo. Se borra si desinstalas la app; tú eliges dónde guardar la copia de seguridad.",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "El permiso de internet es solo para la conexión web: cuando la activas, muestra la app en un navegador de la misma red. El de notificaciones es para los recordatorios."
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "El permiso de internet es solo para la conexión web: cuando la activas, muestra la app en un navegador de la misma red. El de notificaciones es para los recordatorios.",
+"Madde işaretleri": "Viñetas",
+"Numaralandırma": "Numeración",
+"Çok düzeyli liste": "Lista multinivel",
+"Girintiyi azalt": "Reducir sangría",
+"Girintiyi artır": "Aumentar sangría",
+"Sayfanın başına dön": "Volver al inicio de la página"
 }

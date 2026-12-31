@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "قراءة إشعار الخصوصية",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "لا يجمع Ajanda أي بيانات شخصية ولا يرسل شيئًا إلى المطوّر أو إلى أي جهة أخرى. لا حسابات ولا إعلانات ولا تتبّع.",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "كل ما تكتبه يبقى على هذا الجهاز. ويُحذف إذا أزلت التطبيق؛ وأنت تختار مكان حفظ ملف النسخة الاحتياطية.",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "إذن الإنترنت مخصص للاتصال عبر الويب فقط: عند تشغيله يعرض التطبيق في متصفح على الشبكة نفسها. وإذن الإشعارات مخصص للتذكيرات."
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "إذن الإنترنت مخصص للاتصال عبر الويب فقط: عند تشغيله يعرض التطبيق في متصفح على الشبكة نفسها. وإذن الإشعارات مخصص للتذكيرات.",
+"Madde işaretleri": "تعداد نقطي",
+"Numaralandırma": "ترقيم",
+"Çok düzeyli liste": "قائمة متعددة المستويات",
+"Girintiyi azalt": "إنقاص المسافة البادئة",
+"Girintiyi artır": "زيادة المسافة البادئة",
+"Sayfanın başına dön": "العودة إلى بداية الصفحة"
 }

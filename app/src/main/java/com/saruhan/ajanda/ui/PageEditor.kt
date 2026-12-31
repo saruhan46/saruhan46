@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,32 +19,44 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.LineWeight
+import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -54,7 +67,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -62,6 +82,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -74,6 +95,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -82,22 +104,33 @@ import com.saruhan.ajanda.R
 import com.saruhan.ajanda.core.InkChange
 import com.saruhan.ajanda.core.InkHistory
 import com.saruhan.ajanda.core.InkPoint
+import com.saruhan.ajanda.core.ListKind
 import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.Paper
 import com.saruhan.ajanda.core.Stroke
+import com.saruhan.ajanda.core.Typed
 import com.saruhan.ajanda.core.decodePoints
 import com.saruhan.ajanda.core.encodePoints
 import com.saruhan.ajanda.core.hitsStroke
+import com.saruhan.ajanda.core.listKind
+import com.saruhan.ajanda.core.shiftList
 import com.saruhan.ajanda.core.t
+import com.saruhan.ajanda.core.toggleList
+import com.saruhan.ajanda.core.typedInList
 import com.saruhan.ajanda.core.widthAt
 import com.saruhan.ajanda.data.Repository
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.hypot
+import kotlinx.coroutines.launch
 
 /** Every page is this wide in its own units, so ink and text stay aligned at any size or rotation. */
 private const val PAGE_WIDTH = 720f
 private const val LINE = 32f
 private const val MARGIN_TOP = 24f
 private const val ERASER = 10f
+/** The most a text field can be asked to measure, in pixels; its own words may still be longer. */
+private const val LONGEST = 200_000
 
 enum class InkTool { PEN, HIGHLIGHTER, ERASER }
 
@@ -113,6 +146,10 @@ class PenState {
 
 private class Ink(val stroke: Stroke) {
     val points = decodePoints(stroke.points)
+    /** Everything the stroke can colour. */
+    val bounds = (stroke.width * if (stroke.highlighter) 3 else 1).let { edge ->
+        Rect(points.minOf { it.x } - edge, points.minOf { it.y } - edge, points.maxOf { it.x } + edge, points.maxOf { it.y } + edge)
+    }
     val path = if (stroke.highlighter) centrePath(points) else outlinePath(points, stroke.width)
 }
 
@@ -133,10 +170,32 @@ class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository,
         private set
     var canRedo by mutableStateOf(false)
         private set
-    val inkBottom: Float get() = strokes.maxOfOrNull { s -> ink(s).points.maxOf { it.y } } ?: 0f
+    /** The far corner of what is drawn. */
+    val inkEnd by derivedStateOf { this.strokes.fold(Offset.Zero) { end, s -> ink(s).bounds.let { Offset(maxOf(end.x, it.right), maxOf(end.y, it.bottom)) } } }
+    /** The text with its cursor, which starts out behind the last word. */
+    private var typed by mutableStateOf(TextFieldValue(page.text, TextRange(page.text.length)))
+    /** Text can also come from the web. */
+    val text get() = page.text.let { if (typed.text == it) typed else TextFieldValue(it, TextRange(typed.selection.end.coerceAtMost(it.length))) }
+
+    fun type(value: TextFieldValue) {
+        val before = text.typed()
+        val after = value.typed()
+        val next = after.typedInList(before)
+        if (next == after) show(value) else show(next)
+    }
+
+    /** Applies a list command to the selected lines. */
+    fun list(change: Typed.() -> Typed) = show(text.typed().change())
+
+    private fun show(next: Typed) = show(TextFieldValue(next.text, TextRange(next.start, next.end)))
+    private fun show(value: TextFieldValue) {
+        typed = value
+        update { it.copy(text = value.text) }
+    }
 
     private fun ink(stroke: Stroke) = cache.getOrPut(stroke.id) { Ink(stroke) }
     fun path(stroke: Stroke) = ink(stroke).path
+    fun shows(stroke: Stroke, area: Rect) = ink(stroke).bounds.overlaps(area)
 
     fun update(change: (Page) -> Page) {
         val next = change(page)
@@ -209,6 +268,8 @@ class PageState(page: Page, strokes: List<Stroke>, private val repo: Repository,
     }
 }
 
+private fun TextFieldValue.typed() = Typed(text, selection.min, selection.max)
+
 @Composable
 fun rememberPageState(id: String): PageState? {
     val editors = LocalEditors.current
@@ -217,19 +278,27 @@ fun rememberPageState(id: String): PageState? {
 
 @Composable
 fun PageEditor(state: PageState, pen: PenState, settings: Settings, modifier: Modifier = Modifier) {
+    val focus = remember { FocusRequester() }
     Column(modifier) {
-        PageToolbar(state, pen, settings)
-        PageSurface(state, pen, settings, Modifier.weight(1f))
+        PageToolbar(state, pen, settings, focus)
+        // Another page is seen from its own beginning.
+        key(state) { PageSurface(state, pen, settings, focus, Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun PageToolbar(state: PageState, pen: PenState, settings: Settings) {
+private fun PageToolbar(state: PageState, pen: PenState, settings: Settings, focus: FocusRequester) {
+    // Beside each other where there is room, or else the lists below, where they are still in sight.
+    FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        InkTools(state, pen, settings)
+        ListTools(state, focus)
+    }
+}
+
+@Composable
+private fun InkTools(state: PageState, pen: PenState, settings: Settings) {
     val colors = inkColors()
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         ToolButton(Icons.Rounded.Edit, t("Kalem"), selected = pen.tool == InkTool.PEN) { pen.tool = InkTool.PEN }
         ToolButton(Icons.Rounded.BorderColor, t("Fosforlu kalem"), selected = pen.tool == InkTool.HIGHLIGHTER) {
             pen.tool = InkTool.HIGHLIGHTER
@@ -256,6 +325,23 @@ private fun PageToolbar(state: PageState, pen: PenState, settings: Settings) {
 }
 
 @Composable
+private fun ListTools(state: PageState, focus: FocusRequester) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        val kind = state.text.typed().listKind()
+        fun list(change: Typed.() -> Typed) { state.list(change); focus.requestFocus() }
+        for ((each, icon, label) in ListButtons) ToolButton(icon, label, selected = kind == each) { list { toggleList(each) } }
+        ToolButton(Icons.AutoMirrored.Rounded.FormatIndentDecrease, t("Girintiyi azalt"), kind != null) { list { shiftList(-1) } }
+        ToolButton(Icons.AutoMirrored.Rounded.FormatIndentIncrease, t("Girintiyi artır"), kind != null) { list { shiftList(1) } }
+    }
+}
+
+private val ListButtons get() = listOf(
+    Triple(ListKind.BULLET, Icons.AutoMirrored.Rounded.FormatListBulleted, t("Madde işaretleri")),
+    Triple(ListKind.NUMBER, Icons.Rounded.FormatListNumbered, t("Numaralandırma")),
+    Triple(ListKind.OUTLINE, Icons.Rounded.AccountTree, t("Çok düzeyli liste")),
+)
+
+@Composable
 private fun <T> Menu(
     icon: ImageVector, label: String, items: List<T>,
     name: (T) -> String, selected: (T) -> Boolean, onPick: (T) -> Unit,
@@ -274,8 +360,11 @@ private fun <T> Menu(
     }
 }
 
+/** How far a page reaches: past its contents and past what is in view, so that scrolling never meets an end. */
+private fun reach(scrolled: Int, view: Int, contents: Float) = maxOf(contents.toInt() + view / 2, (scrolled / view + 2) * view)
+
 @Composable
-private fun PageSurface(state: PageState, pen: PenState, settings: Settings, modifier: Modifier) {
+private fun PageSurface(state: PageState, pen: PenState, settings: Settings, focus: FocusRequester, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val colors = inkColors()
     BoxWithConstraints(
@@ -283,51 +372,77 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, mod
             .background(scheme.surfaceContainerLowest)
             .border(1.5.dp, Brush.linearGradient(listOf(neon(0), neon(2).copy(alpha = .35f), neon(4))), MaterialTheme.shapes.medium),
     ) {
-        val unit = constraints.maxWidth / PAGE_WIDTH
-        val viewport = constraints.maxHeight / unit
-        val scroll = rememberScrollState()
+        val viewWidth = constraints.maxWidth.coerceAtLeast(1)
+        val viewHeight = constraints.maxHeight.coerceAtLeast(1)
+        // Lines of text are whole pixels high. So are the paper's, or the two would drift apart down the page.
+        val unit = floor(viewWidth * LINE / PAGE_WIDTH).coerceAtLeast(1f) / LINE
+        val across = rememberScrollState()
+        val down = rememberScrollState()
+        // The journal keeps its width, as swiping sideways there turns to another day.
+        val wide = state.page.notebookId != null
+        val width by remember(state, viewWidth, wide) {
+            derivedStateOf { if (wide) reach(across.value, viewWidth, state.inkEnd.x * unit) else viewWidth }
+        }
+        val height by remember(state, viewHeight, unit) { derivedStateOf { reach(down.value, viewHeight, state.inkEnd.y * unit) } }
+        fun DrawScope.onPage(draw: DrawScope.() -> Unit) = translate(-across.value.toFloat(), -down.value.toFloat()) { scale(unit, Offset.Zero, draw) }
         // The page itself is the same in every language, so that text stays beside its ink.
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = maxOf(viewport, state.inkBottom + 360f).dp).clipToBounds()
-                        .testTag("page").inkInput(state, pen, settings, scroll, unit),
-                ) {
-                    PaperLines(state.page.paper, scheme.outlineVariant, unit, Modifier.matchParentSize())
-                    PageText(state, Modifier.fillMaxWidth().heightIn(min = maxOf(viewport, state.inkBottom + 360f).dp))
-                    Canvas(Modifier.matchParentSize()) {
-                        scale(unit, Offset.Zero) {
-                            state.strokes.forEach { ink(state.path(it), colors[it.color.mod(colors.size)], it.width, it.highlighter) }
-                        }
+            Layout(
+                {
+                    PaperLines(state.page.paper, scheme.outlineVariant, unit, across, down)
+                    Canvas(Modifier) {
+                        val area = Rect(Offset(across.value / unit, down.value / unit), size / unit)
+                        onPage { state.strokes.forEach { if (state.shows(it, area)) ink(state.path(it), colors[it.color.mod(colors.size)], it.width, it.highlighter) } }
                     }
-                    Canvas(Modifier.matchParentSize()) {
+                    Canvas(Modifier) {
                         if (state.live.isEmpty()) return@Canvas
                         val points = state.live.toList()
                         val highlighter = pen.tool == InkTool.HIGHLIGHTER
-                        scale(unit, Offset.Zero) {
+                        onPage {
                             val path = if (highlighter) centrePath(points) else outlinePath(points, pen.width)
                             ink(path, colors[pen.color], pen.width, highlighter)
                         }
                     }
+                    PageText(state, focus)
+                },
+                Modifier.fillMaxSize().verticalScroll(down).horizontalScroll(across).testTag("page").inkInput(state, pen, settings, across, down, unit),
+            ) { (paper, ink, live, text), _ ->
+                // Only the text is as long as the page; the rest covers just what is in view.
+                val view = Constraints.fixed(viewWidth, viewHeight)
+                val seen = listOf(paper, ink, live).map { it.measure(view) }
+                val words = text.measure(Constraints(viewWidth, viewWidth, height.coerceAtMost(LONGEST)))
+                layout(width, maxOf(height, words.height)) {
+                    seen[0].place(across.value, down.value)
+                    words.place(0, 0)
+                    seen[1].place(across.value, down.value)
+                    seen[2].place(across.value, down.value)
                 }
             }
+        }
+        val away by remember(viewHeight) { derivedStateOf { across.value > 0 || down.value > viewHeight } }
+        if (away) {
+            val scope = rememberCoroutineScope()
+            FilledTonalIconButton(
+                { scope.launch { across.animateScrollTo(0) }; scope.launch { down.animateScrollTo(0) } },
+                Modifier.align(Alignment.BottomEnd).padding(12.dp),
+            ) { Icon(Icons.Rounded.NorthWest, t("Sayfanın başına dön")) }
         }
     }
 }
 
 @Composable
-private fun PageText(state: PageState, modifier: Modifier) {
+private fun PageText(state: PageState, focus: FocusRequester) {
     val scheme = MaterialTheme.colorScheme
-    var typed by remember(state) { mutableStateOf(TextFieldValue(state.page.text)) }
-    // Text can also come from the web.
-    val value = if (typed.text == state.page.text) typed else TextFieldValue(state.page.text, TextRange(typed.selection.end.coerceAtMost(state.page.text.length)))
+    val value = state.text
     BasicTextField(
         value,
-        {
-            typed = it
-            state.update { page -> page.copy(text = it.text) }
-        },
-        modifier.semantics { contentDescription = t("Sayfa metni") },
+        state::type,
+        Modifier.focusRequester(focus).onPreviewKeyEvent {
+            // Elsewhere the key goes on to the next field as usual.
+            if (it.key != Key.Tab || state.text.typed().listKind() == null) return@onPreviewKeyEvent false
+            if (it.type == KeyEventType.KeyDown) state.list { shiftList(if (it.isShiftPressed) -1 else 1) }
+            true
+        }.semantics { contentDescription = t("Sayfa metni") },
         textStyle = TextStyle(
             color = scheme.onSurface, fontSize = 18.sp, lineHeight = LINE.sp, textDirection = TextDirection.Content,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
@@ -346,11 +461,12 @@ private fun PageText(state: PageState, modifier: Modifier) {
 }
 
 @Composable
-private fun PaperLines(paper: Paper, color: Color, unit: Float, modifier: Modifier) = Canvas(modifier) {
+private fun PaperLines(paper: Paper, color: Color, unit: Float, across: ScrollState, down: ScrollState) = Canvas(Modifier) {
     val step = LINE * unit
-    val top = (MARGIN_TOP - 4) * unit
-    val rows = generateSequence(top + step) { it + step }.takeWhile { it < size.height }
-    val columns = generateSequence(step / 2) { it + step }.takeWhile { it < size.width }
+    fun lines(first: Float, scrolled: Int, end: Float) =
+        (first - scrolled).let { at -> if (at < 0) at + ceil(-at / step) * step else at }.let { at -> generateSequence(at) { it + step }.takeWhile { it < end } }
+    val rows = lines((MARGIN_TOP - 4) * unit + step, down.value, size.height)
+    val columns = lines(step / 2, across.value, size.width)
     when (paper) {
         Paper.BLANK -> Unit
         Paper.LINED -> rows.forEach { drawLine(color, Offset(0f, it), Offset(size.width, it), unit) }
@@ -414,7 +530,7 @@ private fun outlinePath(points: List<InkPoint>, width: Float) = Path().apply {
  * Takes pen input before the text field and scrolling see it. Fingers pass through to them unless
  * "Parmakla çiz" is on; then one finger draws and two scroll.
  */
-private fun Modifier.inkInput(state: PageState, pen: PenState, settings: Settings, scroll: ScrollState, unit: Float) =
+private fun Modifier.inkInput(state: PageState, pen: PenState, settings: Settings, across: ScrollState, down: ScrollState, unit: Float) =
     pointerInput(state, unit) {
         awaitPointerEventScope {
             var active: PointerId? = null
@@ -438,9 +554,10 @@ private fun Modifier.inkInput(state: PageState, pen: PenState, settings: Setting
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val touches = event.changes.filter { it.type == PointerType.Touch && it.pressed }
                 if (twoFinger) {
-                    if (touches.size >= 2) scroll.dispatchRawDelta(
-                        -touches.map { it.position.y - it.previousPosition.y }.average().toFloat(),
-                    )
+                    if (touches.size >= 2) {
+                        across.dispatchRawDelta(-touches.map { it.position.x - it.previousPosition.x }.average().toFloat())
+                        down.dispatchRawDelta(-touches.map { it.position.y - it.previousPosition.y }.average().toFloat())
+                    }
                     event.changes.forEach { it.consume() }
                     twoFinger = touches.isNotEmpty()
                     continue

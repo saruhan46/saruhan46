@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "Read the privacy notice",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda collects no personal data and sends nothing to the developer or anyone else. There are no accounts, ads or tracking.",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Everything you write stays on this device. It is deleted if you uninstall the app; you choose where a backup file is saved.",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "The internet permission is only for the web link: when you turn it on, it shows the app in a browser on the same network. The notification permission is for reminders."
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "The internet permission is only for the web link: when you turn it on, it shows the app in a browser on the same network. The notification permission is for reminders.",
+"Madde işaretleri": "Bullets",
+"Numaralandırma": "Numbering",
+"Çok düzeyli liste": "Multilevel list",
+"Girintiyi azalt": "Decrease indent",
+"Girintiyi artır": "Increase indent",
+"Sayfanın başına dön": "Back to the start of the page"
 }

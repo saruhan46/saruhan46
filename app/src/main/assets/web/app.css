@@ -201,6 +201,8 @@ main { flex: 1; min-width: 0; }
 .pagebar option { background: var(--sheet); }
 .dot.ink0 { --color: var(--i0); } .dot.ink1 { --color: var(--i1); } .dot.ink2 { --color: var(--i2); } .dot.ink3 { --color: var(--i3); } .dot.ink4 { --color: var(--i4); }
 .paper { flex: 1; min-height: 0; overflow-y: scroll; overflow-x: hidden; scrollbar-width: thin; border-radius: 18px; border: 1px solid transparent; background: linear-gradient(var(--sheet), var(--sheet)) padding-box, linear-gradient(135deg, var(--neon0), rgb(79 155 255 / .3) 45%, var(--neon4)) border-box; box-shadow: 0 0 24px rgb(79 155 255 / calc(var(--glow) * .4)); }
+/* What runs on to the right must also start at the left in every language. */
+.paper.wide { overflow-x: scroll; direction: ltr; }
 .paper[data-loading] .sheet { visibility: hidden; }
 .holder { position: relative; overflow: hidden; }
 .sheet { direction: ltr; position: relative; width: 720px; transform-origin: 0 0; overflow: hidden; }
@@ -210,7 +212,7 @@ main { flex: 1; min-width: 0; }
 [data-paper=LINED] .lines { background: linear-gradient(transparent 31px, var(--rule) 31px) 0 0 / 100% 32px; }
 [data-paper=GRID] .lines { background: linear-gradient(transparent 31px, var(--rule) 31px) 0 0 / 100% 32px, linear-gradient(90deg, var(--rule) 1px, transparent 1px) 16px 0 / 32px 100%; }
 [data-paper=DOTTED] .lines { background: radial-gradient(circle, var(--line) 1.5px, transparent 2px) 0 16px / 32px 32px; }
-.sheet textarea { position: relative; display: block; width: 100%; padding: 24px 32px 48px 40px; font: 18px/32px var(--body); background: none; border: 0; outline: 0; resize: none; overflow: hidden; unicode-bidi: plaintext; text-align: start; }
+.sheet textarea { position: relative; display: block; width: 720px; padding: 24px 32px 48px 40px; font: 18px/32px var(--body); background: none; border: 0; outline: 0; resize: none; overflow: hidden; unicode-bidi: plaintext; text-align: start; }
 .sheet textarea::placeholder { color: var(--soft); opacity: .7; }
 .sheet:not([data-tool=text]) { cursor: crosshair; touch-action: none; user-select: none; }
 .sheet:not([data-tool=text]) textarea { pointer-events: none; }

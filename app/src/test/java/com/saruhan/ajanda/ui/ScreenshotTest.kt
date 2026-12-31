@@ -58,7 +58,7 @@ abstract class Screens(private val name: String, private val theme: ThemeChoice)
         repo.changeInk(journal, InkChange(listOf(wave(journal, 1, 180f, 1), wave(journal, 2, 250f, 0), wave(journal, 3, 330f, 4, true))))
         val book = Notebook(title = "Proje notları", color = 2)
         repo.save(book); repo.save(Notebook(title = "Okuma günlüğü", color = 1))
-        val page = Page(notebookId = book.id, title = "Açılış fikirleri", text = "Müşteriyle ilk görüşme\nBütçe: üç seçenek", paper = Paper.DOTTED)
+        val page = Page(notebookId = book.id, title = "Açılış fikirleri", text = "Müşteriyle ilk görüşme\n1.\u00A0Bütçe\n      1.1.\u00A0Reklam\n      1.2.\u00A0Baskı\n2.\u00A0Takvim\n• Salon\n      ◦ Ses düzeni", paper = Paper.DOTTED)
         repo.save(page); repo.save(Page(notebookId = book.id, text = "Haftalık değerlendirme"))
         val map = repo.createMap("Yeni ürün lansmanı")
         val e = MapEditor(listOf(MapNode(mapId = map.id, parentId = null, text = map.title))) { NodeSize(40f + 8f * it.text.length.coerceAtMost(28), 43f) }

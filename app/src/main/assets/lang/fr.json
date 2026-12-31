@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "Lire la notice de confidentialité",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda ne collecte aucune donnée personnelle et n’envoie rien au développeur ni à qui que ce soit. Ni compte, ni publicité, ni suivi.",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Tout ce que vous écrivez reste sur cet appareil et est effacé si vous désinstallez l’application ; vous choisissez où enregistrer la sauvegarde.",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "L’autorisation internet ne sert qu’à la connexion web : quand vous l’activez, elle affiche l’application dans un navigateur du même réseau. Celle des notifications sert aux rappels."
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "L’autorisation internet ne sert qu’à la connexion web : quand vous l’activez, elle affiche l’application dans un navigateur du même réseau. Celle des notifications sert aux rappels.",
+"Madde işaretleri": "Puces",
+"Numaralandırma": "Numérotation",
+"Çok düzeyli liste": "Liste à plusieurs niveaux",
+"Girintiyi azalt": "Diminuer le retrait",
+"Girintiyi artır": "Augmenter le retrait",
+"Sayfanın başına dön": "Revenir au début de la page"
 }

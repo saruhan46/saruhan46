@@ -3,6 +3,9 @@ package com.saruhan.ajanda.web
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.automirrored.rounded.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.LightMode
@@ -65,6 +69,8 @@ internal fun webIcons(): String = buildJsonObject {
             "edit" to Icons.Rounded.Edit, "folder" to Icons.Rounded.Folder, "move" to Icons.AutoMirrored.Rounded.DriveFileMove, "flag" to Icons.Rounded.Flag, "paper" to Icons.Rounded.GridOn,
             "bell" to Icons.Rounded.NotificationsNone, "child" to Icons.Rounded.SubdirectoryArrowRight,
             "sibling" to Icons.Rounded.VerticalAlignBottom, "fold" to Icons.Rounded.UnfoldLess, "unfold" to Icons.Rounded.UnfoldMore,
+            "bullets" to Icons.AutoMirrored.Rounded.FormatListBulleted, "numbers" to Icons.Rounded.FormatListNumbered,
+            "outdent" to Icons.AutoMirrored.Rounded.FormatIndentDecrease, "indent" to Icons.AutoMirrored.Rounded.FormatIndentIncrease,
         ).forEach { (name, icon) -> put(name, svg(icon)) }
     }
     putJsonArray("map") {

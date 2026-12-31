@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "Baca pemberitahuan privasi",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda tidak mengumpulkan data pribadi dan tidak mengirim apa pun kepada pengembang atau pihak lain. Tanpa akun, iklan, atau pelacakan.",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Semua yang Anda tulis tetap di perangkat ini. Data terhapus jika aplikasi dicopot; Anda memilih tempat menyimpan file cadangan.",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "Izin internet hanya untuk koneksi web: saat Anda mengaktifkannya, aplikasi tampil di browser pada jaringan yang sama. Izin notifikasi untuk pengingat."
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "Izin internet hanya untuk koneksi web: saat Anda mengaktifkannya, aplikasi tampil di browser pada jaringan yang sama. Izin notifikasi untuk pengingat.",
+"Madde işaretleri": "Daftar berbutir",
+"Numaralandırma": "Penomoran",
+"Çok düzeyli liste": "Daftar multitingkat",
+"Girintiyi azalt": "Kurangi indentasi",
+"Girintiyi artır": "Tambah indentasi",
+"Sayfanın başına dön": "Kembali ke awal halaman"
 }

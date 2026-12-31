@@ -21,6 +21,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.saruhan.ajanda.AjandaApp
 import com.saruhan.ajanda.MainActivity
+import com.saruhan.ajanda.core.Notebook
+import com.saruhan.ajanda.core.Page
 import com.saruhan.ajanda.core.Status
 import com.saruhan.ajanda.core.decodePoints
 import kotlinx.coroutines.runBlocking
@@ -156,6 +158,53 @@ class AppTest {
         until { strokes().isEmpty() }
     }
 
+    @Test fun `a notebook page goes on down and sideways, and the journal only down`() {
+        val book = Notebook(title = "Defter")
+        val sheet = Page(notebookId = book.id, title = "Geniş")
+        app.repository.save(book); app.repository.save(sheet)
+        until { rule.onAllNodesWithTagCount("page") == 1 }
+        val page = rule.onNodeWithTag("page")
+        fun ends() = runBlocking { app.dao.allStrokes().map { decodePoints(it.points).last() } }
+        rule.onNodeWithContentDescription("Parmakla çiz").performClick()
+        // Two fingers scroll while one draws.
+        fun drag(by: Offset) = page.performTouchInput {
+            val at = visibleCentre()
+            down(0, at - by / 2f); down(1, at - by / 2f + Offset(0f, 40f))
+            repeat(10) { updatePointerBy(0, by / 10f); updatePointerBy(1, by / 10f); move() }
+            up(0); up(1)
+        }
+        fun dot() = page.performTouchInput { down(visibleCentre()); up() }
+        repeat(12) { drag(Offset(-200f, -200f)) }
+        dot(); until { ends().size == 1 }
+        assertTrue(ends()[0].x < 720 && ends()[0].y > 1000)
+
+        rule.onNodeWithText("Notlar").performClick(); until { shown("Defter") }
+        rule.onNodeWithText("Defter").performClick(); until { rule.onAllNodesWithTagCount("page") == 1 }
+        repeat(12) { drag(Offset(-200f, -200f)) }
+        dot(); until { ends().size == 2 }
+        val far = ends().single { it.x > 720 }
+        assertTrue("$far", far.x > 1000 && far.y > 1000)
+        rule.onNodeWithContentDescription("Sayfanın başına dön").performClick()
+        rule.waitForIdle(); dot(); until { ends().size == 3 }
+        assertEquals(1, ends().count { it.x < 720 && it.y < 1000 })
+    }
+
+    @Test fun `lists are made with buttons and go on while typing`() {
+        until { rule.onAllNodesWithTagCount("page") == 1 }
+        val text = rule.onNodeWithContentDescription("Sayfa metni")
+        fun now() = runBlocking { app.repository.page("journal-${java.time.LocalDate.now().toEpochDay()}")?.text }
+        fun press(label: String) = rule.onNodeWithContentDescription(label).performScrollTo().performClick()
+        press("Çok düzeyli liste")
+        text.performTextInput("Bir"); text.performTextInput("\n")
+        press("Girintiyi artır")
+        text.performTextInput("Alt")
+        until { now() == "1.\u00A0Bir\n      1.1.\u00A0Alt" }
+        press("Madde işaretleri")
+        until { now() == "• Bir\n      ◦ Alt" }
+        text.performTextInput("\n"); text.performTextInput("\n"); text.performTextInput("\n"); text.performTextInput("Son")
+        until { now() == "• Bir\n      ◦ Alt\nSon" }
+    }
+
     @Test fun `typing in the journal is kept across sections`() {
         until { rule.onAllNodesWithTagCount("page") == 1 }
         rule.onNodeWithContentDescription("Sayfa metni").performTextInput("Güzel bir gün")
@@ -260,3 +309,6 @@ class AppTest {
         assertEquals("en", rule.activity.resources.configuration.locales[0].language)
     }
 }
+
+/** Touches are given from the corner of what is in view. */
+private fun androidx.compose.ui.test.TouchInjectionScope.visibleCentre() = Offset(visibleSize.width / 2f, visibleSize.height / 2f)

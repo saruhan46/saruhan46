@@ -1,6 +1,6 @@
 # Ajanda'yı Google Play'de yayınlama
 
-Menü adları Play Console'da zaman zaman değişir. Buradaki yanıtlar sürüm 1.6 içindir.
+Menü adları Play Console'da zaman zaman değişir. Buradaki yanıtlar sürüm 1.7 içindir.
 
 ## 1. Hesap
 
@@ -70,7 +70,7 @@ Google burada özelliği gösteren bir video bağlantısı ister. Tablette ekran
 
 ## 5. Yükleme
 
-1. **Test > Dahili test** bölümünde sürüm oluşturun, `Ajanda-1.6.aab` dosyasını yükleyin. Play Uygulama İmzalama önerisini kabul edin.
+1. **Test > Dahili test** bölümünde sürüm oluşturun, `Ajanda-1.7.aab` dosyasını yükleyin. Play Uygulama İmzalama önerisini kabul edin.
 2. Uygulamayı kendi tabletinizde deneyin.
 3. **Kapalı test** açın, 12+ kişiyi e-posta ile ekleyin, 14 gün kullanmalarını isteyin.
 4. **Üretim erişimi için başvur** düğmesiyle başvurun, onay gelince üretime yayınlayın.

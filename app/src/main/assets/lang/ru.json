@@ -252,5 +252,11 @@
 "Gizlilik metnini oku": "Прочитать о конфиденциальности",
 "Ajanda hiçbir kişisel veri toplamaz; geliştiriciye ya da başka birine veri göndermez. Hesap, reklam ve izleme yoktur.": "Ajanda не собирает личных данных и ничего не отправляет разработчику или кому-либо ещё. Нет аккаунтов, рекламы и слежки.",
 "Yazdığınız her şey bu cihazda durur. Uygulamayı kaldırırsanız silinir; yedek dosyasını nereye kaydedeceğinizi siz seçersiniz.": "Всё, что вы пишете, остаётся на этом устройстве и удаляется вместе с приложением; где сохранить резервную копию, выбираете вы.",
-"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "Доступ в интернет нужен только для веб-доступа: когда вы его включаете, приложение открывается в браузере в той же сети. Уведомления нужны для напоминаний."
+"İnternet izni yalnızca web bağlantısı içindir: siz açtığınızda uygulamayı aynı ağdaki tarayıcınızda gösterir. Bildirim izni hatırlatmalar içindir.": "Доступ в интернет нужен только для веб-доступа: когда вы его включаете, приложение открывается в браузере в той же сети. Уведомления нужны для напоминаний.",
+"Madde işaretleri": "Маркированный список",
+"Numaralandırma": "Нумерованный список",
+"Çok düzeyli liste": "Многоуровневый список",
+"Girintiyi azalt": "Уменьшить отступ",
+"Girintiyi artır": "Увеличить отступ",
+"Sayfanın başına dön": "В начало страницы"
 }

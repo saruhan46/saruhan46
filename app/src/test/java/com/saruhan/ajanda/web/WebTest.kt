@@ -115,6 +115,9 @@ class WebTest {
         val points = encodePoints(listOf(InkPoint(1f, 2f), InkPoint(5f, 6f)))
         call("/api/page/edit", """{"id":"journal-20000","op":"draw","points":"$points"}""")
         assertEquals(1, page.strokes.size)
+        val far = encodePoints(listOf(InkPoint(50_000f, 90_000f)))
+        assertEquals(200, call("/api/page/edit", """{"id":"journal-20000","op":"draw","points":"$far"}""").status)
+        page.undo()
         val stored = runBlocking { app.repository.page("journal-20000")!! }
         assertEquals("Tabletten" to "Webden", stored.title to stored.text)
         assertEquals(1, runBlocking { app.repository.strokesOf("journal-20000") }.size)
