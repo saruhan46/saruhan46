@@ -72,7 +72,7 @@ button:disabled { cursor: not-allowed; }
 .govde > * + * { margin-top: 14px; }
 .sekme { display: flex; gap: 4px; flex-wrap: wrap; } .sekme button { min-height: 40px; padding: 0 14px; border-radius: 9px; font-weight: 700; color: var(--soluk); background: var(--tas2); } .sekme button[aria-pressed=true] { background: var(--cag); color: #1b1d20; }
 .satir { display: grid; grid-template-columns: 76px 1fr; gap: 4px 14px; padding: 14px 0; border-top: 1px solid var(--tas3); } .satir:first-child { border-top: 0; }
-.satir > img, .satir > .res { width: 76px; height: 76px; object-fit: contain; border-radius: 12px; background: var(--zemin, var(--tas2)); padding: 5px; }
+.satir:has(> .yuz) { grid-template-columns: 92px 1fr; } .satir > img.yuz { border-radius: 12px; width: 92px; height: 92px; object-fit: cover; padding: 0; box-shadow: 0 2px 8px #0006; } .satir > img:not(.yuz), .satir > .res { width: 76px; height: 76px; object-fit: contain; border-radius: 12px; background: var(--zemin, var(--tas2)); padding: 5px; }
 .satir > div { min-width: 0; }
 .ucret { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 6px 0; font-weight: 600; font-size: 14px; } .ucret span { white-space: nowrap; } .ucret .yok { color: var(--kotu); }
 .dugme { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
@@ -93,10 +93,10 @@ select { height: 44px; max-width: 100%; border-radius: 9px; border: 2px solid va
 .liste { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; } .liste li { display: flex; gap: 8px; }
 
 /* Dünya */
-.harita { height: min(54vh, 460px); overflow: auto; border-radius: 14px; background: #3d6f86; position: relative; cursor: grab; }
+.harita { height: min(54vh, 460px); overflow: auto; border-radius: 14px; background: #3d6f86 url(/img/doku/su2.webp) 0 0 / 420px; position: relative; cursor: grab; }
 .harita > div { position: relative; }
-.harita .kara { position: absolute; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; background: #8fb267; box-shadow: 0 0 0 10px #dcc78d, 0 0 0 22px #5b93aa; }
-.kent { position: absolute; width: 108px; transform: translate(-50%, -60%); text-align: center; font-size: 13px; font-weight: 700; color: #16210f; } .kent img { width: 70px; height: 58px; object-fit: contain; display: block; margin: auto; }
+.harita .kara { position: absolute; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; background: #6f8a45 url(/img/doku/zemin2.webp) 0 0 / 400px; box-shadow: inset 0 0 60px #2c3a1899, 0 0 0 9px #d9c390, 0 0 26px 20px #9fe0d0aa; }
+.kent { position: absolute; width: 108px; transform: translate(-50%, -60%); text-align: center; font-size: 13px; font-weight: 700; color: #16210f; } .kent img { width: 70px; height: 58px; object-fit: contain; display: block; margin: auto; filter: drop-shadow(0 3px 3px #0007); }
 .kent span { display: inline-block; max-width: 108px; padding: 1px 8px; border-radius: 7px; background: #f4f1ea; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kent.ben span { background: var(--cag); } .kent[aria-pressed=true] span { box-shadow: 0 0 0 3px #1b1d20; }
 .yol { display: flex; gap: 0; align-items: center; margin: 4px 0; } .yol i { flex: 1; height: 4px; background: var(--tas3); } .yol i.t { background: var(--cag); }
 .yol b { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--tas3); flex: none; } .yol b.t { background: var(--cag); color: #1b1d20; } .yol b.s { box-shadow: 0 0 0 3px var(--cag); } .yol b.p { border-radius: 10px; }

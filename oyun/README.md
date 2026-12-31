@@ -38,6 +38,29 @@ Sonra http://localhost:3000 adresini açın. Aynı ağdaki arkadaşlarınız `ht
 
 - `shared/`: içerik (`data.js`), kurallar (`rules.js`), savaş (`battle.js`). Kararı sunucu verir; istemci aynı dosyaları yalnızca göstermek için kullanır.
 - `server/`: HTTP, oturum, SQLite, canlı bildirim.
-- `public/`: arayüz. Bütün görseller `js/art.js` içinde kodla çizilir. Yazı tipleri Rowdies ve Figtree (OFL).
+- `public/`: arayüz. Yazı tipleri Rowdies ve Figtree (OFL).
+- `public/img/`: oyunun görselleri. `js/art.js` bunları yükleyip yerleştirir; ölçüleri `js/gorsel.js` içindedir.
+- `araclar/gorsel/`: görsellerin kaynağı. Oyunu çalıştırmak için gerekmez.
 
-`npm test` kuralları, sunucuyu ve bir bot ile bütün çağların oyun süresini sınar.
+### Görselleri yeniden üretmek
+
+Binalar, birlikler, portreler ve arazi Python ile yazılmış üç boyutlu sahnelerdir ve Blender (Cycles) ile çekilir. İnsan bedenleri [MakeHuman](https://github.com/makehumancommunity/makehuman) projesinin CC0 lisanslı temel modelinden biçimlenir. Portrelerdeki kişiler kurgudur.
+
+```
+pip install bpy numpy pillow
+git clone --depth 1 https://github.com/makehumancommunity/makehuman
+export MAKEHUMAN=$PWD/makehuman/makehuman/data
+cd oyun/araclar/gorsel
+mkdir -p cikti/bina cikti/birlik cikti/portre cikti/doga
+OLCEK=2 ORNEK=28 python yapilar.py cikti/bina ev:3          # tür:çağ
+OLCEK=4 ORNEK=14 python askerler.py cikti/birlik piyade:3:m:0  # sınıf:çağ:takım(m/k):duruş(0-2)
+BOY=448 ORNEK=64 python portre.py cikti/portre bora
+python doga.py cikti/doga agac:3:0 savas:3                  # diğerleri: kaya koylu temel iskele simge
+python dokular.py cikti/doku
+python paket.py cikti                                       # kırpar, WebP'ye çevirir, js/gorsel.js'i yazar
+```
+
+`paket.py` bütün parçaların `cikti` altında olmasını bekler.
+
+
+`npm test` kuralları, sunucuyu, eksik görsel olup olmadığını ve bir bot ile bütün çağların oyun süresini sınar.

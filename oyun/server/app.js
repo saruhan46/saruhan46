@@ -8,7 +8,8 @@ import { openDb, tx } from './db.js';
 import * as R from '../shared/rules.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const CACHE = { '.woff2': 'max-age=31536000', '.webp': 'max-age=86400', '.png': 'max-age=86400' };
 const SESSION_MS = 60 * 24 * R.HOUR;
 const kdf = promisify(scrypt);
 const sha = v => createHash('sha256').update(v).digest('hex');
@@ -217,7 +218,7 @@ export function createApp({ dbPath = ':memory:', hiz = 1, proxy = false, secure 
     const allowed = path.startsWith('/shared/') ? join(ROOT, 'shared') + sep : join(ROOT, 'public') + sep;
     if (!file.startsWith(allowed) || !TYPES[extname(file)]) throw new HttpError(404, 'Bulunamadı.');
     const body = await readFile(file).catch(() => { throw new HttpError(404, 'Bulunamadı.'); });
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)], 'Cache-Control': extname(file) === '.woff2' ? 'max-age=31536000' : 'no-cache' });
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)], 'Cache-Control': CACHE[extname(file)] ?? 'no-cache' });
     res.end(body);
   }
 
