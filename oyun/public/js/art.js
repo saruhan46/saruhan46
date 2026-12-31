@@ -29,7 +29,7 @@ const imgs = new Map();
 export function img(ad) { let i = imgs.get(ad); if (!i) { i = new Image(); i.decoding = 'async'; i.src = `/img/${ad}.webp`; imgs.set(ad, i); } return i; }
 export const ready = i => i.complete && i.naturalWidth > 0;
 export const preload = adlar => Promise.all(adlar.map(a => img(a).decode().catch(() => {})));
-export const eraImages = a => ['zemin', 'yol', 'ucurum', 'su'].map(k => `doku/${k}${a}`).concat([0, 1, 2].map(v => `doga/agac${a}${v}`), [0, 1].map(v => `doga/kaya${a}${v}`), `doga/koylu${a}`, Object.keys(BUILDINGS).map(t => `bina/${t}${a}`));
+export const eraImages = a => [`doku/yol${a}`, ...['3-1', '4-1', '3-2', '4-2'].map(k => `dunya/${Math.max(0, a - 7)}-${k}`)].concat([0, 1, 2].map(v => `doga/agac${a}${v}`), [0, 1].map(v => `doga/kaya${a}${v}`), `doga/koylu${a}`, Object.keys(BUILDINGS).map(t => `bina/${t}${a}`));
 
 export function poly(c, pts, fill, stroke) { c.beginPath(); pts.forEach((p, i) => { const [a, b] = iso(...p); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.4; c.stroke(); } }
 /** Tek kareli doğa görselini kökü (x, y) olacak biçimde çizer. */

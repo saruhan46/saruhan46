@@ -36,7 +36,7 @@ const NAV = [['insa', 'İnşa'], ['arastirma', 'Araştırma'], ['ordu', 'Ordu'],
 function enter(v) {
   app.innerHTML = `<canvas id="city" aria-label="Şehir haritası"></canvas><header class="ust"></header><nav class="gezin plaka" aria-label="Oyun menüsü"></nav><div class="sira"></div><div id="yan"></div><div id="yer"></div>`;
   G = { offset: 0, ui: { panel: null, army: {}, train: {} }, html: {} }; take(v);
-  G.city = new City($('#city'), { getState: () => G?.s, now, onSelect: b => { G.ui.sure = null; if (b) { G.ui.building = b.id; open('bina'); } else open(null); }, onGhost: renderGhost });
+  G.city = new City($('#city'), { getState: () => G?.s, now, onSelect: b => { G.ui.sure = null; if (b) { G.ui.building = b.id; open('bina'); } else open(null); }, onLand: b => { G.ui.land = b; open('toprak'); if (innerWidth < 820) G.city.showLand(b); }, onGhost: renderGhost });
   G.city.fit();
   theme(); render(); G.timer = setInterval(tick, 500);
   const es = G.es = new EventSource('/api/olaylar');
@@ -52,7 +52,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && G)
 
 function open(p) {
   if (!G) return; if (G.city?.ghost) { G.city.ghost = null; renderGhost(); }
-  G.ui.panel = p; G.html.panel = null; if (p !== 'bina' && G.city) G.city.selected = null;
+  G.ui.panel = p; G.html.panel = null; if (p !== 'bina' && G.city) G.city.selected = null; if (p !== 'toprak' && G.city) G.city.land = null;
   if (p === 'dunya') loadWorld(); if (p === 'rapor') loadReports(); render();
   if (p) $('.panel h2')?.focus({ preventScroll: true });
 }
@@ -107,12 +107,14 @@ function renderGhost() {
   const ok = G.city.ghostOk(); if (!el.firstChild) { el.innerHTML = `<div class="plaka yerles"><span></span><button class="btn" data-act="confirm"></button><button class="btn ikincil" data-act="cancel">Vazgeç</button></div>`; $('.btn', el).textContent = g.id ? 'Buraya taşı' : 'Buraya kur'; }
   $('span', el).textContent = ok ? 'Yerini seç' : 'Buraya sığmıyor'; $('.btn', el).disabled = !ok;
 }
-function ghost(type, id) { open(null); if (G.city.startGhost(type, id)) renderGhost(); else toast('Boş yer kalmadı. Çağ atlayınca alan büyür.', true); }
+function ghost(type, id) { open(null); if (G.city.startGhost(type, id)) renderGhost(); else toast('Boş yer kalmadı. Önce yeni toprak aç.', true); }
 
 const CLICK = {
   open: d => open(d), nav: d => open(G.ui.panel === d ? null : d), zoom: d => G.city.zoomBy(d),
   do: d => send('eylem', d), place: t => ghost(t), move: id => ghost(G.s.buildings.find(b => b.id === id).type, id),
   confirm() { const g = G.city.ghost; if (!g || !G.city.ghostOk()) return; send('eylem', g.id ? { type: 'move', data: { id: g.id, x: g.x, y: g.y } } : { type: 'build', data: { type: g.type, x: g.x, y: g.y } }, () => { G.city.ghost = null; renderGhost(); }); },
+  land(b) { G.ui.land = b; open('toprak'); G.city.showLand(b); },
+  expand(b) { send('eylem', { type: 'expand', data: { b } }, () => { open(null); toast('Yeni toprak açıldı.'); }); },
   cancel() { G.city.ghost = null; renderGhost(); },
   demolish(id) { if (G.ui.sure !== id) G.ui.sure = id; else { G.ui.sure = null; send('eylem', { type: 'demolish', data: { id } }, () => open(null)); } },
   disband(k) { if (G.ui.sure !== k) G.ui.sure = k; else { G.ui.sure = null; send('eylem', { type: 'disband', data: { unit: k, n: G.s.units[k] } }); } },

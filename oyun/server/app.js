@@ -79,7 +79,7 @@ export function createApp({ dbPath = ':memory:', hiz = 1, proxy = false, secure 
   const loginLimit = limiter(10, 10 * 60e3), signupLimit = limiter(10, 60 * 60e3), actLimit = limiter(300, 60e3);
 
   const load = (user, now) => {
-    const s = JSON.parse(user.state);
+    const s = R.migrate(JSON.parse(user.state));
     R.advance(s, now);
     s.hiz = hiz;
     return s;

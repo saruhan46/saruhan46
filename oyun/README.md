@@ -32,11 +32,12 @@ Sonra http://localhost:3000 adresini açın. Aynı ağdaki arkadaşlarınız `ht
 - Üstünlük çemberi: piyade → hızlı → menzilli → ağır → piyade.
 - Çağ atlamak için dört kilit teknoloji, merkezin o çağdaki en yüksek seviyesi ve kaynak gerekir.
 - Yeni şehir 72 saat korunur; saldırırsa koruması biter. Yağmalanan şehir 6 saat korunur. En fazla bir çağ farkı olan şehirlere saldırılabilir.
+- Şehir 128 x 128 karelik bir dünyanın ortasında başlar; dışı karanlıktır. Sınırdaki bölgeler altın ve malzemeyle açılır (her çağda 4 tane). Her bölge bir üretimi kalıcı olarak %2 artırır: ova ve kıyı gıdayı, orman malzemeyi, çöl altını, dağ eteği bilgiyi. Denize, göle, akarsuya ve dağa bina kurulmaz.
 - Kaynaklar siz yokken de depo dolana kadar birikir.
 
 ## Kod
 
-- `shared/`: içerik (`data.js`), kurallar (`rules.js`), savaş (`battle.js`). Kararı sunucu verir; istemci aynı dosyaları yalnızca göstermek için kullanır.
+- `shared/`: içerik (`data.js`), kurallar (`rules.js`), savaş (`battle.js`), dünya haritası (`harita.js`, `arazi.js`). Kararı sunucu verir; istemci aynı dosyaları yalnızca göstermek için kullanır.
 - `server/`: HTTP, oturum, SQLite, canlı bildirim.
 - `public/`: arayüz. Yazı tipleri Rowdies ve Figtree (OFL).
 - `public/img/`: oyunun görselleri. `js/art.js` bunları yükleyip yerleştirir; ölçüleri `js/gorsel.js` içindedir.
@@ -57,6 +58,7 @@ OLCEK=4 ORNEK=14 python askerler.py cikti/birlik piyade:3:m:0  # sınıf:çağ:t
 BOY=448 ORNEK=64 python portre.py cikti/portre bora
 python doga.py cikti/doga agac:3:0 savas:3                  # diğerleri: kaya koylu temel iskele simge
 python dokular.py cikti/doku
+python dunya.py cikti ../../public/img/dunya                # büyük dünya haritası ve shared/arazi.js
 python paket.py cikti                                       # kırpar, WebP'ye çevirir, js/gorsel.js'i yazar
 ```
 

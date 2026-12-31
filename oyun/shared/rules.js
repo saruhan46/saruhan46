@@ -1,6 +1,7 @@
 // Saf oyun kuralları: durum + eylem + zaman -> yeni durum. Ağ ve veritabanı bilmez.
 import { AGES, BUILDINGS, CLASSES, TECH_SLOTS, COMMANDERS, MANAGERS, unitName } from './data.js';
 import { fight, rng } from './battle.js';
+import { BASLANGIC, BOLGELER, TURLER, ORTA, DUNYA, bolgeNo, bolgeYeri, komsular, kurulur } from './harita.js';
 
 export class RuleError extends Error {}
 const fail = msg => { throw new RuleError(msg); };
@@ -17,7 +18,35 @@ const WORKERS = new Set(['gida', 'malzeme', 'altin', 'arastirma', 'kisla']);
 export const ASSIGNABLE = new Set(['gida', 'malzeme', 'altin', 'arastirma', 'kisla', 'merkez']);
 const TECH_RES = { gida: 'tarim', malzeme: 'uretim', altin: 'ticaret', bilgi: 'bilim' };
 
-export const gridSize = s => 12 + s.age;
+// ---- Toprak
+export const LAND_PER_AGE = 4;
+export const LAND_BONUS = 0.02;
+export const owns = (s, b) => BASLANGIC.has(b) || s.toprak.includes(b);
+/** Şimdi sınır komşusu olan, yerleşilebilir bölgeler. */
+export const openLand = s => [...new Set([...BASLANGIC, ...s.toprak].flatMap(komsular))].filter(b => BOLGELER[b] && !owns(s, b));
+export const landLimit = s => LAND_PER_AGE * (s.age + 1);
+export const landCost = s => { const v = nice(300 * 1.3 ** (0.75 * s.toprak.length)); return { malzeme: v, altin: v }; };
+/** Neden toprak açılamaz? Açılabiliyorsa null. */
+export const landBlock = s => s.toprak.length < landLimit(s) ? null : s.age < MAX_AGE ? 'Bu çağın toprak sınırına ulaştın; çağ atla.' : 'Açılabilecek bütün toprağı açtın.';
+/** Bölgelerin üretime katkısı: { gida: 0.04, ... } */
+export function landBonus(s) {
+  const out = { gida: 0, malzeme: 0, altin: 0, bilgi: 0 };
+  for (const b of s.toprak) out[TURLER[BOLGELER[b]].res] += LAND_BONUS;
+  return out;
+}
+/** Eski kare haritadaki şehirleri dünya haritasına taşır. */
+export function migrate(s) {
+  if (s.toprak) return s;
+  s.toprak = [];
+  const all = s.buildings; s.buildings = [];
+  for (const b of [...all].sort((p, q) => BUILDINGS[q.type].size - BUILDINGS[p.type].size)) {
+    b.x += 57; b.y += 57;
+    if (!fits(s, b.type, b.x, b.y)) { const y = freeSpot(s, b.type, b.x, b.y); if (y) [b.x, b.y] = y; }
+    s.buildings.push(b);
+  }
+  s.buildings.sort((p, q) => p.id - q.id);
+  return s;
+}
 /** Yeni bina, kurulduğu çağın ilk seviyesinden başlar. */
 export const startLevel = s => s.age * 3 + 1;
 export const maxLevel = age => (age + 1) * 3;
@@ -36,14 +65,14 @@ export function limit(type, age) {
 
 export function newState(now, hiz = 1) {
   return {
-    v: 1, hiz, t: now, age: 0, nextId: 4,
+    v: 2, hiz, t: now, age: 0, nextId: 4,
     res: { gida: 400, malzeme: 400, altin: 200, bilgi: 120 },
     buildings: [
-      { id: 1, type: 'merkez', x: 5, y: 5, level: 1, up: null },
-      { id: 2, type: 'ev', x: 2, y: 5, level: 1, up: null },
-      { id: 3, type: 'gida', x: 5, y: 2, level: 1, up: null },
+      { id: 1, type: 'merkez', x: 62, y: 62, level: 1, up: null },
+      { id: 2, type: 'ev', x: 59, y: 62, level: 1, up: null },
+      { id: 3, type: 'gida', x: 62, y: 59, level: 1, up: null },
     ],
-    techs: [], research: null,
+    toprak: [], techs: [], research: null,
     units: {}, train: [],
     commanders: [], defCommander: null, managers: [],
     stage: 0, wins: 0, shield: now + NEWBIE_SHIELD,
@@ -79,7 +108,8 @@ export function rates(s) {
     const r = PRODUCES[b.type];
     if (r) out[r] += buildingRate(b.type, b.level) * (1 + bonusAt(s, b));
   }
-  for (const r in out) out[r] *= (1 + 0.1 * techCount(s, TECH_RES[r])) * s.hiz;
+  const land = landBonus(s);
+  for (const r in out) out[r] *= (1 + land[r]) * (1 + 0.1 * techCount(s, TECH_RES[r])) * s.hiz;
   return out;
 }
 export const storeOf = level => level ? 1500 * 1.42 ** (level - 1) : 0;
@@ -192,12 +222,25 @@ export const busyCrews = s => s.buildings.filter(b => b.up).length;
 const own = (obj, key) => typeof key === 'string' && Object.hasOwn(obj, key);
 const int = (v, min, max, msg) => { need(Number.isInteger(v) && v >= min && v <= max, msg); return v; };
 export function fits(s, type, x, y, ignore) {
-  const n = BUILDINGS[type].size, g = gridSize(s);
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x + n > g || y + n > g) return false;
+  const n = BUILDINGS[type].size;
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!kurulur(x + i, y + j) || !owns(s, bolgeNo(x + i, y + j))) return false;
   return s.buildings.every(b => {
     const m = BUILDINGS[b.type].size;
     return b.id === ignore || x + n <= b.x || b.x + m <= x || y + n <= b.y || b.y + m <= y;
   });
+}
+/** Verilen noktaya en yakın boş yer; yoksa null. */
+export function freeSpot(s, type, cx = ORTA, cy = ORTA) {
+  let best = null, d = Infinity; const n = BUILDINGS[type].size;
+  for (const b of [...BASLANGIC, ...s.toprak]) {
+    const [x0, y0] = bolgeYeri(b);
+    for (let y = y0; y < Math.min(DUNYA, y0 + 6); y++) for (let x = x0; x < x0 + 6; x++) {
+      const q = (x + n / 2 - cx) ** 2 + (y + n / 2 - cy) ** 2;
+      if (q < d && fits(s, type, x, y)) { d = q; best = [x, y]; }
+    }
+  }
+  return best;
 }
 const find = (s, id) => s.buildings.find(b => b.id === id) ?? fail('Bina bulunamadı.');
 
@@ -232,6 +275,13 @@ const ACTIONS = {
     need(fits(s, b.type, x, y, b.id), 'Bina buraya sığmıyor.');
     b.x = x; b.y = y;
   },
+  expand(s, { b }) {
+    need(Number.isInteger(b) && openLand(s).includes(b), 'Yalnızca sınırındaki toprağı açabilirsin.');
+    const block = landBlock(s);
+    need(!block, block);
+    pay(s, landCost(s));
+    s.toprak.push(b);
+  },
   demolish(s, { id }) {
     const b = find(s, id);
     need(b.type !== 'merkez', 'Merkez yıkılamaz.');
@@ -259,8 +309,6 @@ const ACTIONS = {
     need(a.ready, `Merkezi ${a.level}. seviyeye yükselt.`);
     pay(s, a.cost);
     s.age++;
-    // Kenar iki yönde de büyür; şehir köşede kalmasın diye tek çağlarda kaydırılır.
-    if (s.age % 2) for (const b of s.buildings) { b.x++; b.y++; }
   },
   train(s, { cls, age, n }, now) {
     need(own(CLASSES, cls), 'Böyle bir birlik yok.');

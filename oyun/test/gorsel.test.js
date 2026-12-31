@@ -13,8 +13,12 @@ test('her çağın bina, birlik ve arazi görseli var', () => {
     for (const c of Object.keys(CLASSES)) { if (c === 'kule') continue; var_(`birlik/${c}${a}.webp`); var_(`birlik/${c}${a}-on.webp`); olcu(GORSEL.birlik, c + a); }
     for (const d of ['agac0', 'agac1', 'agac2', 'kaya0', 'kaya1']) { const k = d.slice(0, 4) + a + d[4]; var_(`doga/${k}.webp`); olcu(GORSEL.doga, k); }
     var_(`doga/koylu${a}.webp`); olcu(GORSEL.doga, `koylu${a}`); var_(`doga/savas${a}.webp`);
-    for (const d of ['zemin', 'yol', 'ucurum', 'su']) var_(`doku/${d}${a}.webp`);
+    var_(`doku/yol${a}.webp`);
   });
+});
+test('dünya haritasının bütün parçaları var', () => {
+  for (let g = 0; g < 3; g++) for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) var_(`dunya/${g}-${i}-${j}.webp`);
+  for (const k of ['dunya/su', 'doku/su2', 'doku/zemin2']) var_(`${k}.webp`);
 });
 test('şantiye, simge ve bulut görselleri var', () => {
   for (const n of [1, 2, 3]) for (const k of ['temel0', 'temel1', 'temel2', 'iskele1', 'iskele2']) { var_(`doga/${k}${n}.webp`); olcu(GORSEL.doga, k + n); }

@@ -36,8 +36,8 @@ test('kayıt, giriş ve oturum', async () => {
 test('eylem kalıcıdır, hatalı eylem durumu değiştirmez', async () => {
   const c = client();
   await c('/api/kayit', { name: 'kurucu', password: 'parola123' });
-  assert.equal((await c('/api/eylem', { type: 'build', data: { type: 'ev', x: 0, y: 0 } })).status, 200);
-  const bad = await c('/api/eylem', { type: 'build', data: { type: 'ev', x: 0, y: 0 } });
+  assert.equal((await c('/api/eylem', { type: 'build', data: { type: 'ev', x: 56, y: 58 } })).status, 200);
+  const bad = await c('/api/eylem', { type: 'build', data: { type: 'ev', x: 56, y: 58 } });
   assert.equal(bad.status, 400); assert.ok(bad.body.error);
   assert.equal((await c('/api/durum')).body.state.buildings.length, 4);
   for (const b of [{ type: 'upgrade' }, { type: 'upgrade', data: null }, { type: null }, { type: 'assignManager', data: { id: {}, building: [] } }])

@@ -1,5 +1,6 @@
 import { AGES, BUILDINGS, CLASSES, RES, TECH_SLOTS, COMMANDERS, MANAGERS, ABILITIES, techName, unitName, unitWeapon } from '/shared/data.js';
 import * as R from '/shared/rules.js';
+import { BOLGELER, TURLER, bolgeYeri } from '/shared/harita.js';
 import { ERA, buildingURL, unitURL, portraitURL } from './art.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -38,10 +39,18 @@ const bText = (type, level) => {
   return ['Savunma gücü', level ? num(R.stackPower([{ n: 4, atk: 26 * 1.16 ** (level - 1), hp: 160 * 1.16 ** (level - 1) }])) : '0'];
 };
 
+const yuzde = v => `%${Math.round(v * 100)}`;
+/** Şehre en yakın açılabilir bölge. */
+const nearLand = s => { const m = R.centre(s); return R.openLand(s).sort((a, b) => { const u = k => { const [x, y] = bolgeYeri(k); return Math.hypot(x + 3 - m.x, y + 3 - m.y); }; return u(a) - u(b); })[0]; };
+const landCard = s => { const b = nearLand(s), no = R.landBlock(s); return b === undefined ? '' : `<div class="detay"><h3>Toprak <span class="soluk num">${s.toprak.length}/${R.landLimit(s)}</span></h3><p class="kucuk soluk">Karanlık bölgeleri aç: şehrin büyür, üretimin artar.</p>${no ? why(no) : cost(s, R.landCost(s)) + `<div class="dugme">${btn('Haritada göster', 'land', b, { cls: 'ikincil' })}</div>`}</div>`; };
 export const panels = {
+  toprak: { title: ({ ui }) => TURLER[BOLGELER[ui.land]]?.ad ?? 'Toprak', body({ s, ui }) {
+    if (R.owns(s, ui.land)) return '<p>Bu toprak artık senin.</p>'; const t = TURLER[BOLGELER[ui.land]], no = R.landBlock(s), all = R.landBonus(s), k = Object.keys(all).filter(r => all[r]);
+    return `<p class="soluk">Burayı açınca karanlık kalkar ve üstüne bina kurabilirsin.</p><dl><dt>Kalıcı katkı</dt><dd class="num iyi">${RES[t.res]} üretimi +${yuzde(R.LAND_BONUS)}</dd><dt>Açılan toprak</dt><dd class="num">${s.toprak.length} / ${R.landLimit(s)}</dd>${k.length ? `<dt>Topraklardan gelen</dt><dd class="num">${k.map(r => `${RES[r]} +${yuzde(all[r])}`).join(', ')}</dd>` : ''}</dl><div class="detay">${cost(s, R.landCost(s))}<div class="dugme">${btn('Toprağı aç', 'expand', ui.land, { off: !!no || !R.canPay(s, R.landCost(s)) })}</div>${why(no)}</div>`;
+  } },
   insa: { title: 'İnşa', body({ s }) {
     const busy = R.busyCrews(s), crews = R.crews(s);
-    return `<p class="soluk">İnşaat ekipleri: <b class="num">${crews - busy} / ${crews}</b> boşta</p><div>` + Object.entries(BUILDINGS).filter(([t]) => t !== 'merkez').map(([t, b]) => {
+    return `<p class="soluk">İnşaat ekipleri: <b class="num">${crews - busy} / ${crews}</b> boşta</p>${landCard(s)}<div>` + Object.entries(BUILDINGS).filter(([t]) => t !== 'merkez').map(([t, b]) => {
       const have = s.buildings.filter(x => x.type === t).length, max = R.limit(t, s.age), to = R.startLevel(s), c = R.upgradeCost(t, to - 1), pop = R.workers(t, to);
       const no = have >= max ? 'Bu çağdaki sınırına ulaştın.' : pop > R.population(s).free ? 'Boş nüfus yok; önce ev kur.' : busy >= crews ? 'Bütün ekipler meşgul.' : '';
       return `<div class="satir" ${bg(s.age)}><img src="${buildingURL(t, to)}" alt=""><div><h3>${b.names[s.age]} <span class="soluk num">${have}/${max}</span></h3><p class="kucuk soluk">${b.desc}</p>${cost(s, c)}<div class="dugme">${btn('Yerleştir', 'place', t, { off: !!no || !R.canPay(s, c) })}<span class="kucuk soluk num">${dur(R.upgradeTime(s, t, to - 1))}${pop ? ` · ${pop} işçi` : ''}</span></div>${why(no)}</div></div>`; }).join('') + '</div>';
@@ -59,7 +68,7 @@ export const panels = {
   cag: { title: ({ s }) => AGES[s.age], body({ s }) {
     const a = R.ageUp(s); if (!a) return `<p>Galaksi Çağı'na ulaştın. Artık bütün yıldızlar senin!</p>`;
     const m = R.centre(s), li = (ok, t) => `<li class="${ok ? 'iyi' : ''}">${icon(ok ? 'tik' : 'bos')} ${t}</li>`;
-    return `<p class="soluk">Sıradaki: <b>${AGES[s.age + 1]}</b>. Yeni binalar, silahlar, birlikler, bir komutan ve bir yönetici açılır; şehrin alanı büyür.</p>
+    return `<p class="soluk">Sıradaki: <b>${AGES[s.age + 1]}</b>. Yeni binalar, silahlar, birlikler, bir komutan ve bir yönetici açılır; ${R.LAND_PER_AGE} yeni toprak açabilirsin.</p>
       <div class="detay"><h3>Gerekenler</h3><ul class="liste">${li(m.level >= a.level, `Merkez ${a.level}. seviye (şu an ${m.level})`)}${a.keys.map(k => li(!a.missing.includes(k), techName(k, s.age))).join('')}</ul></div>
       <div class="detay"><h3>Çağ atlama bedeli</h3>${cost(s, a.cost)}<div class="dugme">${btn(`${AGES[s.age + 1]}'${/[eiöü][^aıou]*$/.test(AGES[s.age + 1]) ? 'ne' : 'na'} geç`, 'do', { type: 'ageUp' }, { off: !a.ready || !R.canPay(s, a.cost), cls: 'genis' })}</div></div>
       <ol class="liste kucuk">${AGES.map((n, i) => li(i <= s.age, n)).join('')}</ol>`;

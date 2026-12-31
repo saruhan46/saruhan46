@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BOLGELER, DUNYA, arazi, bolgeYeri } from '../shared/harita.js';
 import * as R from '../shared/rules.js';
 import { AGES, BUILDINGS, TECH_SLOTS, CLASSES, COMMANDERS, MANAGERS, unitName, unitWeapon, techName } from '../shared/data.js';
 import { fight } from '../shared/battle.js';
@@ -21,7 +22,7 @@ test('her çağın içeriği eksiksiz', () => {
 
 test('inşaat biter, çevrimdışı üretim bitişten sonra artar', () => {
   const s = R.newState(T0);
-  act(s, 'build', { type: 'malzeme', x: 0, y: 0 });
+  act(s, 'build', { type: 'malzeme', x: 56, y: 58 });
   const before = s.res.malzeme, r0 = R.rates(s).malzeme, end = s.buildings.at(-1).up.end;
   R.advance(s, T0 + R.HOUR);
   assert.equal(s.buildings.at(-1).level, 1);
@@ -30,7 +31,7 @@ test('inşaat biter, çevrimdışı üretim bitişten sonra artar', () => {
 });
 
 test('tek adımda ilerlemek ile parça parça ilerlemek aynı sonucu verir', () => {
-  const mk = () => { const s = R.newState(T0); act(s, 'build', { type: 'kisla', x: 0, y: 0 }); R.advance(s, T0 + 60e3); act(s, 'train', { cls: 'piyade', age: 0, n: 5 }); return s; };
+  const mk = () => { const s = R.newState(T0); act(s, 'build', { type: 'kisla', x: 56, y: 58 }); R.advance(s, T0 + 60e3); act(s, 'train', { cls: 'piyade', age: 0, n: 5 }); return s; };
   const a = mk(), b = mk();
   R.advance(a, T0 + 600e3);
   for (let t = 60e3; t <= 600e3; t += 7e3) R.advance(b, T0 + t);
@@ -43,13 +44,13 @@ test('tek adımda ilerlemek ile parça parça ilerlemek aynı sonucu verir', () 
 test('geçersiz istekler reddedilir ve kaynak düşmez', () => {
   const s = start(), res = { ...s.res };
   const bad = [
-    ['build', { type: 'ev', x: 5, y: 5 }], ['build', { type: 'ev', x: 11, y: 0 }], ['build', { type: 'ev', x: 0.5, y: 0 }],
-    ['build', { type: '__proto__', x: 0, y: 0 }], ['build', { type: 'merkez', x: 0, y: 0 }],
+    ['build', { type: 'ev', x: 62, y: 62 }], ['build', { type: 'ev', x: 20, y: 20 }], ['build', { type: 'ev', x: 56.5, y: 58 }],
+    ['build', { type: '__proto__', x: 56, y: 58 }], ['build', { type: 'merkez', x: 56, y: 58 }],
     ['train', { cls: 'piyade', age: 0, n: 1 }], ['research', { slot: 'tarim', age: 0 }], ['research', { slot: 'tarim', age: 1 }],
     ['disband', { unit: 'constructor', n: 1 }], ['demolish', { id: 1 }], ['ageUp', {}], ['toString', {}], ['upgrade', { id: 'x' }],
   ];
   for (const [t, d] of bad) assert.throws(() => act(s, t, d), R.RuleError, t + JSON.stringify(d));
-  act(s, 'build', { type: 'kisla', x: 0, y: 0 }); R.advance(s, T0 + 60e3);
+  act(s, 'build', { type: 'kisla', x: 56, y: 58 }); R.advance(s, T0 + 60e3);
   for (const n of [-5, 0, 1.5, NaN, '3', 101]) assert.throws(() => act(s, 'train', { cls: 'piyade', age: 0, n }), R.RuleError);
   assert.equal(s.buildings.length, 4);
   assert.equal(R.newState(T0).res.gida < res.gida, true);
@@ -57,12 +58,12 @@ test('geçersiz istekler reddedilir ve kaynak düşmez', () => {
 
 test('yoksul oyuncu inşa edemez', () => {
   const s = R.newState(T0); s.res.malzeme = 0;
-  assert.throws(() => act(s, 'build', { type: 'ev', x: 0, y: 0 }), /kaynağın/);
+  assert.throws(() => act(s, 'build', { type: 'ev', x: 56, y: 58 }), /kaynağın/);
 });
 
 test('araştırma sırası ve çağ atlama şartları', () => {
   const s = start();
-  act(s, 'build', { type: 'arastirma', x: 0, y: 0 }); R.advance(s, T0 + HOURS(1)); rich(s);
+  act(s, 'build', { type: 'arastirma', x: 56, y: 58 }); R.advance(s, T0 + HOURS(1)); rich(s);
   assert.throws(() => act(s, 'research', { slot: 'bilim', age: 0 }), /önceki/);
   for (const slot of ['tarim', 'uretim', 'ticaret', 'bilim']) { act(s, 'research', { slot, age: 0 }); R.advance(s, s.t + HOURS(1)); rich(s); }
   assert.throws(() => act(s, 'ageUp'), /Merkezi/);
@@ -125,7 +126,32 @@ test('oyuncu saldırısı: koruma, yağma dengesi ve yenilgi koruması', () => {
 
 test('ileri çağda kurulan bina o çağın ilk seviyesinden başlar', () => {
   const s = start(); s.age = 4;
-  act(s, 'build', { type: 'ev', x: 0, y: 0 }); R.advance(s, T0 + HOURS(24));
+  act(s, 'build', { type: 'ev', x: 56, y: 58 }); R.advance(s, T0 + HOURS(24));
   assert.equal(s.buildings.at(-1).level, 13);
   assert.equal(R.buildingName(s.buildings.at(-1)), 'Kâgir Konak');
+});
+
+test('toprak yalnızca sınırdan, sırayla ve kaynak ödenerek açılır', () => {
+  const s = start(), acik = R.openLand(s), b = acik.find(k => BOLGELER[k] === 'orman'), once = R.rates(s).malzeme, var_ = s.res.altin;
+  assert.ok(acik.length > 6);
+  for (const k of [0, 220, -1, 1.5, '205', undefined]) assert.throws(() => act(s, 'expand', { b: k }), /sınırındaki/);
+  const [x, y] = bolgeYeri(b), ucret = R.landCost(s).altin; assert.equal(R.fits(s, 'ev', x + 2, y + 2), false);
+  act(s, 'expand', { b }); assert.equal(s.res.altin, var_ - ucret); assert.ok(R.landCost(s).altin > ucret);
+  assert.ok(Math.abs(R.rates(s).malzeme / once - 1.02) < 1e-9, 'orman malzemeyi artırır');
+  assert.throws(() => act(s, 'expand', { b }), /sınırındaki/);
+  while (s.toprak.length < R.landLimit(s)) { rich(s); act(s, 'expand', { b: R.openLand(s)[0] }); }
+  rich(s); assert.throws(() => act(s, 'expand', { b: R.openLand(s)[0] }), /çağ atla/);
+});
+test('denize ve dağa bina kurulmaz, her çağda açılacak toprak kalır', () => {
+  const s = start(); s.age = R.MAX_AGE;
+  while (s.toprak.length < R.landLimit(s)) { const o = R.openLand(s); assert.ok(o.length, `${s.toprak.length}. bölgede toprak bitti`); s.toprak.push(o[s.toprak.length % o.length]); }
+  for (let y = 0; y < DUNYA; y++) for (let x = 0; x < DUNYA; x++) if (R.fits(s, 'savunma', x, y)) assert.ok('oack'.includes(arazi(x, y)));
+});
+test('eski kare haritadaki şehir bina kaybetmeden taşınır', () => {
+  for (let age = 0; age <= R.MAX_AGE; age++) {
+    const s = R.newState(T0); delete s.toprak; s.age = age; s.buildings = []; const g = 12 + age; let id = 1;
+    for (let y = 0; y + 3 <= g; y += 3) for (let x = 0; x + 3 <= g; x += 3) s.buildings.push({ id: id++, type: x === 3 && y === 3 ? 'merkez' : 'ev', x, y, level: 1, up: null });
+    const n = s.buildings.length; R.migrate(s); assert.equal(s.buildings.length, n);
+    for (const b of s.buildings) assert.ok(R.fits(s, b.type, b.x, b.y, b.id), `çağ ${age}, bina ${b.id}`);
+  }
 });

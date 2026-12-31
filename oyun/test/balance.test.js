@@ -18,8 +18,7 @@ function play(stepMin, awakeHours) {
     if (R.ageUp(s)?.ready) continue;
     const order = ['arastirma', 'ev', 'malzeme', 'gida', 'altin', 'depo'];
     for (const type of order) if (s.buildings.filter(b => b.type === type).length < R.limit(type, s.age)) {
-      outer: for (let y = 0; y < R.gridSize(s); y++) for (let x = 0; x < R.gridSize(s); x++)
-        if (R.fits(s, type, x, y)) { go('build', { type, x, y }); break outer; }
+      const y = R.freeSpot(s, type); if (y) go('build', { type, x: y[0], y: y[1] });
     }
     for (const b of [...s.buildings].sort((p, q) => p.level - q.level || (q.type === 'merkez') - (p.type === 'merkez'))) go('upgrade', { id: b.id });
   }
@@ -41,7 +40,8 @@ test('her maliyet, o çağda kurulabilen depoya sığar', () => {
     s.age = age;
     s.buildings = [{ id: 1, type: 'merkez', level: L }, ...Array.from({ length: R.limit('depo', age) }, (_, i) => ({ id: 9 + i, type: 'depo', level: L }))];
     const cap = R.capacity(s);
-    const costs = [R.ageUp(s)?.cost ?? {}, ...Object.keys(BUILDINGS).map(b => R.upgradeCost(b, L - 1)), ...Object.keys(TECH_SLOTS).map(k => R.techCost(k, age)), R.hireCost(age)];
+    s.toprak.length = R.landLimit(s) - 1;
+    const costs = [R.landCost(s), R.ageUp(s)?.cost ?? {}, ...Object.keys(BUILDINGS).map(b => R.upgradeCost(b, L - 1)), ...Object.keys(TECH_SLOTS).map(k => R.techCost(k, age)), R.hireCost(age)];
     for (const c of costs) for (const v of Object.values(c)) assert.ok(v <= cap, `${AGES[age]}: ${v} > ${cap}`);
   }
 });

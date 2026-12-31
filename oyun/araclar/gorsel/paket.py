@@ -47,7 +47,7 @@ for n in (1, 2, 3):
     for a in ('temel0', 'temel1', 'temel2', 'iskele1', 'iskele2'): C['doga'][a + str(n)] = dizi([J('doga', f'{a[:-1]}{n}{a[-1]}.png')], f'{IMG}/doga/{a}{n}.webp', 2, n * 32 + 35, 34 * n)
 for a in ('altin', 'malzeme', 'gida', 'bilgi', 'nufus'):
     m = Image.open(J('doga', f'simge{a}.png')).convert('RGBA'); m = m.crop(kutu([m], 1)); s = max(m.size); t = Image.new('RGBA', (s, s)); t.paste(m, ((s - m.width) // 2, (s - m.height) // 2)); t.resize((96, 96), Image.LANCZOS).save(f'{IMG}/{a}.webp', quality=88, method=4)
-for f in glob.glob(J('doku', '*[0-9].png')):
+for f in [J('doku', k + '.png') for k in ('su2', 'zemin2', 'bulut0', 'bulut1', 'bulut2', *(f'yol{i}' for i in range(10)))]:
     m = Image.open(f); ad = os.path.basename(f)[:-4]; m.save(f'{IMG}/doku/{ad}.webp', quality=72 if not ad.startswith('bulut') else 80, method=4)
 # Uygulama simgesi: çağın kalesi, çevresinde galaksi halkası
 S = 1024; y, x = np.mgrid[:S, :S]; r = np.hypot(x - S * .5, y - S * .42) / S; g = np.clip(1 - r * 1.35, 0, 1)[..., None]; im = Image.fromarray((np.array([24, 16, 52]) * (1 - g) + np.array([122, 92, 190]) * g).astype(np.uint8)).convert('RGBA'); rn = np.random.default_rng(2); p = im.load()
