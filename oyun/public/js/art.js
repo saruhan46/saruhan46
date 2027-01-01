@@ -29,7 +29,11 @@ const imgs = new Map();
 export function img(ad) { let i = imgs.get(ad); if (!i) { i = new Image(); i.decoding = 'async'; i.src = `/img/${ad}.webp`; imgs.set(ad, i); } return i; }
 export const ready = i => i.complete && i.naturalWidth > 0;
 export const preload = adlar => Promise.all(adlar.map(a => img(a).decode().catch(() => {})));
-export const eraImages = a => [`doku/yol${a}`, ...['3-1', '4-1', '3-2', '4-2'].map(k => `dunya/${Math.max(0, a - 7)}-${k}`)].concat([0, 1, 2].map(v => `doga/agac${a}${v}`), [0, 1].map(v => `doga/kaya${a}${v}`), `doga/koylu${a}`, Object.keys(BUILDINGS).map(t => `bina/${t}${a}`));
+const IMP0 = 'osmanli';
+/** Görsel anahtarı: taş devri yapıları ortaktır, sonrası imparatorluğa göre değişir. */
+export const binaKey = (type, era, imp) => era ? `${imp ?? IMP0}-${type}${era}` : type + era;
+export const birlikKey = (cls, age, imp) => `${imp ?? IMP0}-${cls}${age}`;
+export const eraImages = (a, imp) => [`doku/yol${a}`, ...['3-1', '4-1', '3-2', '4-2'].map(k => `dunya/${Math.max(0, a - 7)}-${k}`)].concat([0, 1, 2].map(v => `doga/agac${a}${v}`), [0, 1].map(v => `doga/kaya${a}${v}`), `doga/koylu${a}`, Object.keys(BUILDINGS).map(t => `bina/${binaKey(t, a, imp)}`));
 
 export function poly(c, pts, fill, stroke) { c.beginPath(); pts.forEach((p, i) => { const [a, b] = iso(...p); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.4; c.stroke(); } }
 /** Tek kareli doğa görselini kökü (x, y) olacak biçimde çizer. */
@@ -40,14 +44,24 @@ export function drawVillager(c, age, kadin, yon, adim, x, y) {
   c.save(); c.translate(x, y); if (yon === 1 || yon === 2) c.scale(-1, 1); c.drawImage(i, f * W, 0, W, i.naturalHeight, -ox, -oy, w, h); c.restore();
 }
 /** Bina görseli ve ölçüleri. Çağ içindeki her seviye binayı biraz büyütür. */
-export function buildingSprite(type, level) { const era = eraOf(Math.max(1, level)), key = type + era, [w, h, ox, oy] = GORSEL.bina[key]; return { img: img(`bina/${key}`), w, h, ox, oy, n: BUILDINGS[type].size, k: 0.92 + 0.04 * ((Math.max(1, level) - 1) % 3) }; }
+export function buildingSprite(type, level, imp) { const era = eraOf(Math.max(1, level)), key = binaKey(type, era, imp), [w, h, ox, oy] = GORSEL.bina[key]; return { img: img(`bina/${key}`), w, h, ox, oy, n: BUILDINGS[type].size, k: 0.92 + 0.04 * ((Math.max(1, level) - 1) % 3) }; }
 /** (x, y): binanın arka köşesinin ekrandaki yeri. */
-export function drawBuilding(c, type, level, x, y, z = 1) { const s = buildingSprite(type, level), m = s.n * TH / 2, k = s.k * z; if (ready(s.img)) c.drawImage(s.img, x - s.ox * k, y + m * z - (s.oy + m) * k, s.w * k, s.h * k); }
-export const buildingURL = (type, level) => `/img/bina/${type}${eraOf(Math.max(1, level))}.webp`;
-export const unitURL = (cls, age) => `/img/birlik/${cls}${age}-on.webp`;
-export const portraitURL = p => `/img/portre/${p.id}.webp`;
-/** Birlik; ayakları (x, y) noktasında. dir: 1 sağa, -1 sola. kare: 0 hazır, 1-2 yürüyüş. */
-export function drawUnit(c, cls, age, x, y, s, dir, dusman, kare = 0) {
-  const i = img(`birlik/${cls}${age}`), [w, h, ox, oy] = GORSEL.birlik[cls + age]; if (!ready(i)) return; const W = i.naturalWidth / 6;
-  c.save(); c.translate(x, y); c.scale(dir * s, s); c.drawImage(i, (dusman ? 3 : 0) * W + kare * W, 0, W, i.naturalHeight, -ox, -oy, w, h); c.restore();
+export function drawBuilding(c, type, level, x, y, z = 1, imp) { const s = buildingSprite(type, level, imp), m = s.n * TH / 2, k = s.k * z; if (ready(s.img)) c.drawImage(s.img, x - s.ox * k, y + m * z - (s.oy + m) * k, s.w * k, s.h * k); }
+export const buildingURL = (type, level, imp) => `/img/bina/${binaKey(type, eraOf(Math.max(1, level)), imp)}.webp`;
+export const unitURL = (cls, age, imp) => `/img/birlik/${birlikKey(cls, age, imp)}-on.webp`;
+/** 2.-7. çağın komutanları her imparatorlukta başka kişidir. */
+const KENDI = new Set(['inanna', 'leon', 'alaca', 'ferro', 'nevra', 'atlas']);
+export const portraitURL = (id, imp) => `/img/portre/${imp && KENDI.has(id) ? `${imp}-` : ''}${id}.webp`;
+export const rulerURL = imp => `/img/portre/${imp}-hukumdar.webp`;
+/** Birlik; ayakları (x, y) noktasında. dir: 1 sağa, -1 sola. kare: 0 hazır, 1-2 yürüyüş, 3 vuruş (yoksa 0). */
+export function drawUnit(c, cls, age, x, y, s, dir, imp, kare = 0) {
+  const key = birlikKey(cls, age, imp), i = img(`birlik/${key}`), [w, h, ox, oy, n] = GORSEL.birlik[key]; if (!ready(i)) return; const W = i.naturalWidth / n;
+  c.save(); c.translate(x, y); c.scale(dir * s, s); c.drawImage(i, (kare < n ? kare : 0) * W, 0, W, i.naturalHeight, -ox, -oy, w, h); c.restore();
+}
+export const strikes = (cls, age, imp) => GORSEL.birlik[birlikKey(cls, age, imp)][4] > 3;
+/** Çit, sur ve kapı parçası; (x, y) karonun ortası. yarim: 1 yalnız ilk yarısı, 2 yalnız ikinci yarısı. */
+export function drawWall(c, ad, x, y, k = 1, yarim = 0) {
+  const i = img(`sur/${ad}`), [w, h, ox, oy] = GORSEL.sur[ad]; if (!ready(i)) return;
+  if (!yarim) return c.drawImage(i, x - ox * k, y - oy * k, w * k, h * k);
+  const sag = ad[1] === 'x', orta = x + (sag ? 16 : -16) * k; c.save(); c.beginPath(); c.rect((yarim === 1) === sag ? orta - 400 : orta, y - 400, 400, 800); c.clip(); c.drawImage(i, x - ox * k, y - oy * k, w * k, h * k); c.restore();
 }

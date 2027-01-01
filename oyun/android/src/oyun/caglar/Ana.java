@@ -20,7 +20,7 @@ public class Ana extends Activity {
     private static final Map<String, String> TUR = new HashMap<>();
     static {
         TUR.put("html", "text/html"); TUR.put("js", "text/javascript"); TUR.put("css", "text/css"); TUR.put("webp", "image/webp");
-        TUR.put("png", "image/png"); TUR.put("woff2", "font/woff2"); TUR.put("webmanifest", "application/manifest+json");
+        TUR.put("png", "image/png"); TUR.put("woff2", "font/woff2"); TUR.put("webmanifest", "application/manifest+json"); TUR.put("mp3", "audio/mpeg");
     }
     private WebView web;
 

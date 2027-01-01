@@ -1,5 +1,5 @@
 """Çekilen PNG'leri kırpar, WebP'ye çevirir, public/js/gorsel.js çizelgesini yazar.
-Kullanım: python paket.py <png kökü>   (kök içinde: bina birlik portre doga doku)"""
+Kullanım: python paket.py <png kökü>   (kök içinde: bina portre doga doku ve imparatorluklara özel ibina ibirlik iportre isur)"""
 import os, sys, json, glob
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -7,12 +7,13 @@ from PIL import Image, ImageEnhance
 
 KOK = sys.argv[1]; HEDEF = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public'); IMG = os.path.join(HEDEF, 'img')
 UST = {1: 120, 2: 160, 3: 210}; ALAN = dict(piyade=(74, 60, 34), menzilli=(74, 60, 34), hizli=(112, 74, 56), agir=(150, 92, 72))
-for d in ('bina', 'birlik', 'portre', 'doga', 'doku'): os.makedirs(os.path.join(IMG, d), exist_ok=True)
+IMP = 'osmanli britanya mogol cing rus ispanyol'.split()
+for d in ('bina', 'birlik', 'portre', 'doga', 'doku', 'sur'): os.makedirs(os.path.join(IMG, d), exist_ok=True)
 
 
 def ac(yol):
     """Gölge yakalayıcının bıraktığı çok soluk pusu siler."""
-    a = np.asarray(Image.open(yol).convert('RGBA')).astype(float); al = a[..., 3]; a[..., 3] = np.clip((al - 14) * 255 / 241, 0, 255); a[:, -36:, 3] *= np.linspace(1, 0, 36) if '/bina/' in yol else 1; return Image.fromarray(a.astype(np.uint8), 'RGBA')
+    a = np.asarray(Image.open(yol).convert('RGBA')).astype(float); al = a[..., 3]; a[..., 3] = np.clip((al - 14) * 255 / 241, 0, 255); a[:, -36:, 3] *= np.linspace(1, 0, 36) if '/bina/' in yol or '/ibina/' in yol else 1; return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
 
 def kutu(ims, pay=2, esik=8):
@@ -26,18 +27,23 @@ def dizi(yollar, hedef, olcek, ox, oy, son=None, q=84):
     t.save(hedef, quality=q, method=4); e = son or olcek; return [round(w / e, 2), round(h / e, 2), round(ox - k[0] / olcek, 2), round(oy - k[1] / olcek, 2)]
 
 
-C = dict(bina={}, birlik={}, doga={}); J = lambda *a: os.path.join(KOK, *a)
+C = dict(bina={}, birlik={}, doga={}, sur={}); J = lambda *a: os.path.join(KOK, *a)
 def bina(f):
-    ad = os.path.basename(f)[:-4]; t = ad[:-1]; n = 3 if t == 'merkez' else 1 if t == 'savunma' else 2; C['bina'][ad] = dizi([f], f'{IMG}/bina/{ad}.webp', 2, n * 32 + 35, UST[n], q=86)
+    ad = os.path.basename(f)[:-4]; i = '-' in ad; t = ad.split('-')[-1][:-1]; n = 3 if t == 'merkez' else 1 if t == 'savunma' else 2; C['bina'][ad] = dizi([f], f'{IMG}/bina/{ad}.webp', 2, n * 32 + (45 if i else 35), UST[n] + 30 * i, q=86)
 
 
 def birlik(a):
-    t, c = a; w, h, ox = ALAN[t]; h = 116 if a in (('agir', 0), ('agir', 3)) else h; C['birlik'][f'{t}{c}'] = dizi([J('birlik', f'{t}{c}{k}{i}.png') for k in 'mk' for i in range(3)], f'{IMG}/birlik/{t}{c}.webp', 4, ox, h - 10)
-    m = ac(J('birlik', f'{t}{c}m0.png')); m.crop(kutu([m], 4, 235)).save(f'{IMG}/birlik/{t}{c}-on.webp', quality=86, method=4)
+    i, t, c = a; w, h, ox = ALAN[t]; h = 116 if (t, c) in (('agir', 0), ('agir', 3)) else h; ad = f'{i}-{t}{c}'; y = sorted(glob.glob(J('ibirlik', ad + '[0-3].png')))
+    if len(y) < 3: return print('eksik birlik', ad)
+    C['birlik'][ad] = dizi(y, f'{IMG}/birlik/{ad}.webp', 4, ox, h - 10) + [len(y)]
+    m = ac(y[0]); m.crop(kutu([m], 4, 235)).save(f'{IMG}/birlik/{ad}-on.webp', quality=86, method=4)
 
 
-with ThreadPoolExecutor(4) as h: list(h.map(bina, sorted(glob.glob(J('bina', '*.png'))))); list(h.map(birlik, [(t, c) for t in ALAN for c in range(10)]))
-for f in glob.glob(J('portre', '*.png')): Image.open(f).convert('RGB').resize((320, 320), Image.LANCZOS).save(f'{IMG}/portre/{os.path.basename(f)[:-4]}.webp', quality=86, method=4)
+def sur(f): ad = os.path.basename(f)[:-4]; C['sur'][ad] = dizi([f], f'{IMG}/sur/{ad}.webp', 2, 75, 84, q=86)
+
+
+with ThreadPoolExecutor(4) as h: list(h.map(bina, sorted(glob.glob(J('bina', '*0.png')) + glob.glob(J('ibina', '*.png'))))); list(h.map(birlik, [(i, t, c) for i in IMP for t in ALAN for c in range(10)])); list(h.map(sur, sorted(glob.glob(J('isur', '*.png')))))
+for f in glob.glob(J('portre', '*.png')) + glob.glob(J('iportre', '*.png')): Image.open(f).convert('RGB').resize((320, 320), Image.LANCZOS).save(f'{IMG}/portre/{os.path.basename(f)[:-4]}.webp', quality=86, method=4)
 for c in range(10):
     for v in range(3): C['doga'][f'agac{c}{v}'] = dizi([J('doga', f'agac{c}{v}.png')], f'{IMG}/doga/agac{c}{v}.webp', 3, 34, 76, 2)
     for v in range(2): C['doga'][f'kaya{c}{v}'] = dizi([J('doga', f'kaya{c}{v}.png')], f'{IMG}/doga/kaya{c}{v}.webp', 3, 28, 26, 2)

@@ -1,4 +1,4 @@
-"""Yirmi yönetici ve komutan portresi. Kişilerin tamamı kurgudur."""
+"""Yönetici, komutan ve hükümdar portreleri. Kişilerin tamamı kurgudur."""
 from askerler import *
 
 F = lambda *a: [(n, k) for n, k in a]
@@ -32,6 +32,31 @@ K = {
  'luna': (1, (.2, .1, .7), .1, .6, .5, 'yuvarlak', '#8f5d3e', '#151110', 0, '#3a2412', 'cam', 'uzay', '#e4e8ee', '#2b3350'),
  'zeta': (0, (.3, .5, .2), .25, .7, .4, 'kartal', '#74b896', '#e9f7ef', 0, '#ffd76a', 'hale', 'galaksi', '#4a2c82', '#2c4a4c'),
 }
+
+# İmparatorluk komutanları: taban kişiden farkları. (irk, ten, saç, göz) ve çağ sırasıyla inanna leon alaca ferro nevra atlas için (başlık, giysi, renk)
+SOY = {
+ 'osmanli': ((.8, .2, 0), ['#b98a64', '#c39a74'], ['#231813', '#3a2519'], '#4a3018', '#5a3330', [('bork', 'tunc', '#b3262b'), ('sivri', 'zincir', '#b3262b'), ('bork', 'zincir', '#1f8f86'), ('sarik', 'kaftan', '#8f2226'), ('kasket', 'subay', '#5a1f24'), ('bere', 'kamuflaj', '#55603c')]),
+ 'britanya': ((1, 0, 0), ['#dcb598', '#e2bda2'], ['#8a4a24', '#6b4a30'], '#5a7a8a', '#34435e', [('tac', 'tunc', '#24427f'), ('tunc', 'zincir', '#24427f'), ('tuylu', 'zincir', '#a33a2c'), ('tuylu', 'yaka', '#24427f'), ('kasket', 'subay', '#1f3560'), ('bere', 'kamuflaj', '#4b5b42')]),
+ 'mogol': ((0, 1, 0), ['#c0905f', '#cf9f74'], ['#17110e', '#1f1613'], '#2c1c10', '#2c4a55', [('kurk', 'post', '#1f7f9a'), ('sivri', 'zincir', '#c9682a'), ('kurk', 'kaftan', '#1f7f9a'), ('kurk', 'kaftan', '#c9682a'), ('kurk', 'subay', '#1b5a6e'), ('bere', 'kamuflaj', '#6b6440')]),
+ 'cing': ((0, 1, 0), ['#d6ad84', '#e0bb96'], ['#15100f', '#1b1412'], '#2c1c10', '#5e4a26', [('tac', 'tunc', '#d9a520'), ('sivri', 'zincir', '#a32a20'), ('sancak', 'kaftan', '#a32a20'), ('sancak', 'kaftan', '#c9981f'), ('kasket', 'subay', '#6e5416'), ('bere', 'kamuflaj', '#56603c')]),
+ 'rus': ((1, 0, 0), ['#dfba9e', '#e4c2a8'], ['#a87a48', '#6b4a2c'], '#5a7f95', '#34503f', [('kalpak', 'post', '#2c6f45'), ('sisak', 'zincir', '#2c6f45'), ('kalpak', 'kaftan', '#2c5f9c'), ('kalpak', 'kaftan', '#2c6f45'), ('kasket', 'subay', '#214f34'), ('usanka', 'kamuflaj', '#5a644c')]),
+ 'ispanyol': ((.9, 0, .1), ['#c69470', '#cf9f7c'], ['#1f1510', '#35211a'], '#3f2a18', '#6a4430', [('tac', 'tunc', '#c4571f'), ('galea', 'lorika', '#a8481c'), ('tuylu', 'zincir', '#c4571f'), ('morion', 'yaka', '#7a2f1c'), ('kasket', 'subay', '#6e3418'), ('bere', 'kamuflaj', '#6b6440')]),
+}
+for a, (irk, ten, sac, goz, zem, don) in SOY.items():
+    for i, (ad, d) in enumerate(zip(('inanna', 'leon', 'alaca', 'ferro', 'nevra', 'atlas'), don)):
+        k = list(K[ad]); k[1] = irk; k[6] = ten[k[0]]; k[7] = sac[i % 2] if ad != 'nevra' else sac[0]; k[9] = goz; k[10:13] = d; k[13] = zem
+        k[5] = ['ince', 'genis', 'sert', 'yuvarlak', 'kartal'][(i + list(SOY).index(a)) % 5]; k[8] = {'leon': .35, 'ferro': .9 if a != 'cing' else .25, 'atlas': .05}.get(ad, 0) * (1 if a != 'britanya' else .4); K[f'{a}-{ad}'] = tuple(k)
+K['britanya-atlas'] = K['britanya-atlas'][:1] + ((.1, 0, .9), .3, 1.0, .55, 'sert', '#70452e', '#14100e', .06, '#2c1a10') + K['britanya-atlas'][10:]
+# Hükümdarlar
+K.update({
+ 'osmanli-hukumdar': (0, (.8, .2, 0), .45, .75, .6, 'kartal', '#bd8f6a', '#2a1c15', 1.1, '#4a3018', 'sarik', 'kaftan', '#a01f25', '#5e2a28'),
+ 'britanya-hukumdar': (0, (1, 0, 0), .55, .7, .6, 'sert', '#dcb598', '#8a5a34', .55, '#5a7a8a', 'tac', 'kaftan', '#24427f', '#2f3f5e'),
+ 'mogol-hukumdar': (0, (0, 1, 0), .5, .95, .75, 'genis', '#bd8d5e', '#17110e', .6, '#2c1c10', 'kurk', 'kaftan', '#1f7f9a', '#2a4a56'),
+ 'cing-hukumdar': (1, (0, 1, 0), .3, .55, .45, 'ince', '#e2bd9a', '#120e0d', 0, '#2c1c10', 'tac', 'kaftan', '#d0981a', '#6a4f1e'),
+ 'rus-hukumdar': (0, (1, 0, 0), .5, .85, .65, 'genis', '#dfba9e', '#7a5632', 1.25, '#5a7f95', 'kalpak', 'kaftan', '#2c6f45', '#2f4d3c'),
+ 'ispanyol-hukumdar': (1, (.95, 0, .05), .25, .55, .45, 'kartal', '#d4a684', '#2a1a13', 0, '#4a3018', 'tac', 'yaka', '#a8401a', '#6a3a26'),
+})
+KAPALI = ('kasket', 'bere', 'tuylu', 'silindir', 'kasket2', 'bork', 'galea', 'sarik', 'sivri', 'kurk', 'kalpak', 'sancak', 'sisak', 'morion', 'usanka', 'tunc')
 
 
 def giysi(s, g, r, B):
@@ -103,11 +128,11 @@ def papyon(s): M = s.kemik('neck01'); m = mat('cloth', '#5a1f2a'); p = M @ Vecto
 
 
 def cek(ad, yol, boy=384, ornek=64):
-    reset(3); kd, irk, yas, kas, kilo, yz, ten, sac, sakal, goz, bas_, gy, rk, zem = K[ad]; zem = soluk(zem); hd = list(YUZ[yz])
+    reset(3); kd, irk, yas, kas, kilo, yz, ten, sac, sakal, goz, bas_, gy, rk, zem = K[ad]; tam = ad; ad = ad.split('-')[-1]; zem = soluk(zem); hd = list(YUZ[yz])
     if kd: hd = [(n, k * .55) for n, k in hd]
     s = Insan(kadin=bool(kd), irk=irk, yas=yas, kas=kas, kilo=kilo, hedef=hd); s.poz(el_r=(.12, .34, .82), el_l=(.12, -.34, .82), bas=(-2 if ad in ('bora', 'ferro', 'atlas', 'hattu', 'watson', 'piksel') else -13, 1), don=16)
-    uzayli = ten in ('#b9c6ce', '#8478cc', '#9ed6cd', '#74b896'); m = tenmat(ten, yas, metal=ten == '#b9c6ce'); s.ten(m, lambda c: c[1] < 2.0 or (bas_ in ('kasket', 'bere', 'tuylu', 'silindir', 'kasket2', 'bork', 'galea', 'sarik') and c[1] > 8.02 and c[2] < (1.4 if bas_ == 'galea' else 1.12))); s.goz(goz, ek=goz if uzayli else None); B = s.bas(); giysi(s, gy, rk, B)
-    kapali = bas_ in ('kasket', 'bere', 'tuylu', 'silindir', 'kasket2', 'bork', 'galea', 'sarik'); ust = {'galea': -.0, 'sarik': .02, 'bork': .02}.get(bas_, .02)
+    uzayli = ten in ('#b9c6ce', '#8478cc', '#9ed6cd', '#74b896'); m = tenmat(ten, yas, metal=ten == '#b9c6ce'); s.ten(m, lambda c: c[1] < 2.0 or (bas_ in KAPALI and c[1] > 8.02 and c[2] < (1.4 if bas_ == 'galea' else 1.12))); s.goz(goz, ek=goz if uzayli else None); B = s.bas(); giysi(s, gy, rk, B)
+    kapali = bas_ in KAPALI; ust = {'galea': -.0, 'sarik': .02, 'bork': .02}.get(bas_, .02)
     sinir = (lambda c: sacli(c) and c[1] < 7.98 - .10 * c[2]) if kapali else sacli
     if bas_ != 'sarik' or kd:
         if kd:
@@ -128,7 +153,10 @@ def cek(ad, yol, boy=384, ornek=64):
     elif bas_ == 'tuylu':
         baslik('tuylu', B, '#c9a03a', '#2a1c20' if kd else '#241a2c')
         with cerceve(B): tuy((-.02, -.1 if ad == 'ferro' else .1, .06), (-.75, -.35 if ad == 'ferro' else .35, .75), .34, '#efe8da'); tuy((-.04, -.1 if ad == 'ferro' else .1, .06), (-.95, -.4 if ad == 'ferro' else .4, .45), .3, rk)
-    else: baslik(bas_, B, rk)
+    elif bas_ == 'sarik' and '-' in tam:
+        baslik(bas_, B, rk)
+        with cerceve(B): tuy((.1, 0, .16), (-.15, .05, 1), .2, '#f4efe2')
+    elif bas_: baslik(bas_, B, {'sivri': rk, 'kalpak': rk}.get(bas_, rk))
     if bas_ == 'galea': kask_sac(B, '#a3231c', [((math.cos(a) * .139 - .004, 0, math.sin(a) * .146 - .010), (math.cos(a), 0, math.sin(a))) for a in [.4 + i * .23 for i in range(12)]], .085, 16000, .0008)
     if ad == 'nova' or ad == 'zeta': g = mat('glow', '#ffd76a', p=3); [path(g, [tuple(s.dunya(s.v_yuzey((q * (.52 + .06 * i), 7.15 - .1 * i, 1.0))) + (np.array([-.024, 0, 0]))) for i in range(4)], .0018) for q in (-1, 1)]
     flush()
@@ -137,7 +165,7 @@ def cek(ad, yol, boy=384, ornek=64):
     def alan(p, guc, boyut, renk): l = bpy.data.lights.new('l', 'AREA'); l.energy = guc; l.size = boyut; l.color = rgb(renk)[:3]; o = bpy.data.objects.new('l', l); bpy.context.collection.objects.link(o); o.location = hy + Vector(p); o.rotation_euler = Vector(p).to_track_quat('Z', 'Y').to_euler()
     alan((1.0, -.95, .75), 26, .65, '#ffe8d0'); alan((1.2, 1.1, .1), 7, 1.2, '#bcd2f0'); alan((-.9, .8, .7), 30, .4, '#ffe2b8'); alan((-.8, -.9, .5), 14, .4, '#cfe0ff')
     pm = bpy.data.materials.new('fon'); pm.use_nodes = True; n = N(pm); n.n.remove(n.n['Principled BSDF']); g = n.add('NewGeometry').outputs['Position']; t = n.add('TexNoise', {'Vector': g, 'Scale': 1.1, 'Detail': 4}).outputs[0]; r = n.add('VectorMath', {0: g, 1: (0, -.1 + hy.y, hy.z + .1)}, operation='DISTANCE'); v = n.ramp(n.add('SeparateXYZ', {0: g}).outputs[2], hy.z - .6, hy.z + .7); col = n.mix(n.ramp(t, .3, .7), rgb(zem, .55), rgb(zem, 1.35)); col = n.mix(v, n.mix(1, col, (.35, .35, .38, 1), 'MULTIPLY'), col); e = n.add('Emission', {0: col, 1: .75}); n.l.new(e.outputs[0], n.n['Material Output'].inputs[0]); me = bpy.data.meshes.new('fon'); me.from_pydata([(-1.6, -4, -2), (-1.6, 4, -2), (-1.6, 4, 5), (-1.6, -4, 5)], [], [(0, 1, 2, 3)]); me.materials.append(pm); o = bpy.data.objects.new('fon', me); bpy.context.collection.objects.link(o)
-    st = setup(boy, boy, ornek); st.render.film_transparent = False; st.view_settings.exposure = .1; st.cycles.max_bounces = 6; st.cycles.transparent_max_bounces = 16; cam = bpy.data.cameras.new('k'); cam.lens = 85; o = bpy.data.objects.new('k', cam); bpy.context.collection.objects.link(o); st.camera = o; yuk = {'galea': .02, 'silindir': .06, 'bork': .05, 'hale': .03, 'tuylu': .02, 'kasket': .01}.get(bas_, 0); uz = {'silindir': 1.36, 'hale': 1.38, 'cam': 1.4, 'tuylu': 1.3, 'galea': 1.28, 'bork': 1.34}.get(bas_, 1.18); t = hy + Vector((.03, 0, -.045 + yuk)); d = Vector((1, -.42, .06)).normalized(); o.location = t + d * uz; o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); shoot(yol)
+    st = setup(boy, boy, ornek); st.render.film_transparent = False; st.view_settings.exposure = .1; st.cycles.max_bounces = 6; st.cycles.transparent_max_bounces = 16; cam = bpy.data.cameras.new('k'); cam.lens = 85; o = bpy.data.objects.new('k', cam); bpy.context.collection.objects.link(o); st.camera = o; yuk = {'galea': .02, 'silindir': .06, 'bork': .05, 'hale': .03, 'tuylu': .02, 'kasket': .01, 'sivri': .07, 'sisak': .09, 'kurk': .05, 'kalpak': .05, 'sancak': .03, 'morion': .03, 'usanka': .03, 'tunc': .04}.get(bas_, 0); uz = {'silindir': 1.36, 'hale': 1.38, 'cam': 1.4, 'tuylu': 1.3, 'galea': 1.28, 'bork': 1.34, 'sivri': 1.42, 'sisak': 1.48, 'kurk': 1.36, 'kalpak': 1.34, 'sancak': 1.34, 'morion': 1.34, 'usanka': 1.28, 'tunc': 1.32}.get(bas_, 1.18); t = hy + Vector((.03, 0, -.045 + yuk)); d = Vector((1, -.42, .06)).normalized(); o.location = t + d * uz; o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); shoot(yol)
 
 
 def kirpik(s, kd):

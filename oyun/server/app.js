@@ -8,8 +8,8 @@ import { openDb, tx } from './db.js';
 import * as R from '../shared/rules.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
-const CACHE = { '.woff2': 'max-age=31536000', '.webp': 'max-age=86400', '.png': 'max-age=86400' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg' };
+const CACHE = { '.woff2': 'max-age=31536000', '.webp': 'max-age=86400', '.png': 'max-age=86400', '.mp3': 'max-age=86400' };
 const SESSION_MS = 60 * 24 * R.HOUR;
 const kdf = promisify(scrypt);
 const sha = v => createHash('sha256').update(v).digest('hex');
@@ -149,7 +149,7 @@ export function createApp({ dbPath = ':memory:', hiz = 1, proxy = false, secure 
       const s = load(u, now), age = s.age;
       R.act(s, action, now);
       save(u.id, s);
-      if (s.age !== age) broadcast('dunya');
+      if (s.age !== age || action.type === 'empire') broadcast('dunya');
       return view(u, s, now);
     },
     async 'POST /api/sefer'(req) {
@@ -186,7 +186,7 @@ export function createApp({ dbPath = ':memory:', hiz = 1, proxy = false, secure 
       const me = auth(req), now = Date.now();
       return { now, players: q.all.all().map(u => {
         const s = load(u, now);
-        return { id: u.id, name: u.name, x: u.x, y: u.y, age: s.age, score: R.score(s), shield: s.shield, wins: s.wins, me: u.id === me.id, online: streams.has(u.id) };
+        return { id: u.id, name: u.name, x: u.x, y: u.y, age: s.age, imp: s.imp, score: R.score(s), shield: s.shield, wins: s.wins, me: u.id === me.id, online: streams.has(u.id) };
       }).sort((a, b) => b.score - a.score) };
     },
     'GET /api/raporlar'(req) {

@@ -1,7 +1,9 @@
 import { BUILDINGS } from '/shared/data.js';
-import { fits, freeSpot, openLand, owns, landBlock } from '/shared/rules.js';
+import { fits, freeSpot, openLand, owns, landBlock, surKonur } from '/shared/rules.js';
+import { EMP_IDS } from '/shared/imparatorluk.js';
 import { BASLANGIC, BOLGELER, BOLGE, DUNYA, SIRA, arazi, bolgeNo, bolgeYeri, kurulur } from '/shared/harita.js';
-import { ERA, TW, TH, ZH, iso, poly, img, ready, preload, eraImages, drawBuilding, drawProp, drawVillager } from './art.js';
+import { ERA, TW, TH, ZH, iso, poly, img, ready, preload, eraImages, drawBuilding, drawProp, drawVillager, drawWall } from './art.js';
+import { ayar, ayarDinle, kalite } from './ayar.js';
 
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** Yumuşak gürültü, 0..1. */
@@ -9,6 +11,9 @@ const puruz = (x, y) => { const i = Math.floor(x), j = Math.floor(y), s = t => t
 export const gezegen = age => Math.max(0, age - 7);
 // Çağın havası: dünyanın üstüne çarpılan renk. Karanlık bölgenin rengi gezegene göre değişir.
 const HAVA = ['#ffe8cc', '#fff0d2', null, '#edf1f6', '#fff0e6', '#cdc6be', null, '#6f9fb0', null, null], KARA = ['7,11,18', '14,8,8', '9,5,26'];
+// Görünüm ayarı: günün saati. Çarpılan renk ve bina çevresindeki ışık gücü.
+const ISIK = { gunduz: null, aksam: ['#f2b48c', 0.35], gece: ['#5b6aa6', 0.8] };
+export const gunIsigi = () => { const h = new Date().getHours(); return ISIK[ayar.isik === 'saat' ? (h < 6 || h > 20 ? 'gece' : h > 17 || h < 8 ? 'aksam' : 'gunduz') : ayar.isik]; };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class City {
@@ -16,7 +21,7 @@ export class City {
   constructor(canvas, opts) {
     this.cv = canvas; this.c = canvas.getContext('2d'); Object.assign(this, opts);
     this.zoom = innerWidth < 820 ? 0.62 : 1; this.px = 0; this.py = 0; this.selected = null; this.ghost = null; this.people = [];
-    this.pointers = new Map(); this.alive = true;
+    this.pointers = new Map(); this.alive = true; this.sur = null; this.birak = ayarDinle(a => { if (a === 'kalite') this.resize(); });
     this.resize = this.resize.bind(this); addEventListener('resize', this.resize); this.resize(); this.bind();
     const loop = t => { if (!this.alive) return; if (t - (this.last ?? -99) > 32) { this.draw(t); this.last = t; } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
@@ -28,8 +33,8 @@ export class City {
   }
   /** Ekranın ortasını dünyadaki bir noktaya getirir. */
   look(x, y) { this.px = -x * this.zoom; this.py = -y * this.zoom; }
-  destroy() { this.alive = false; removeEventListener('resize', this.resize); }
-  resize() { this.dpr = Math.min(2, devicePixelRatio || 1); this.W = this.cv.clientWidth; this.H = this.cv.clientHeight; this.cv.width = this.W * this.dpr; this.cv.height = this.H * this.dpr; }
+  destroy() { this.alive = false; this.birak(); removeEventListener('resize', this.resize); }
+  resize() { this.dpr = Math.min(kalite().dpr, devicePixelRatio || 1); this.W = this.cv.clientWidth; this.H = this.cv.clientHeight; this.cv.width = this.W * this.dpr; this.cv.height = this.H * this.dpr; }
   origin() { return [this.W / 2 + this.px, this.H / 2 + this.py]; }
   toGrid(sx, sy) { const [ox, oy] = this.origin(), a = (sx - ox) / this.zoom / (TW / 2), b = (sy - oy) / this.zoom / (TH / 2); return [(a + b) / 2, (b - a) / 2]; }
   startGhost(type, id = null) {
@@ -54,8 +59,10 @@ export class City {
     const zoomAt = (k, x, y) => { const [gx, gy] = this.toGrid(x, y); this.zoom = Math.max(0.3, Math.min(2, this.zoom * k)); const [ox, oy] = this.origin(), [ix, iy] = iso(gx, gy); this.px += x - (ox + ix * this.zoom); this.py += y - (oy + iy * this.zoom); this.clamp(); };
     this.zoomBy = k => zoomAt(k, this.W / 2, this.H / 2);
     const moveGhost = p => { const g = this.ghost, n = BUILDINGS[g.type].size, m = DUNYA - n, [x, y] = this.toGrid(...p); g.x = Math.max(0, Math.min(m, Math.round(x - n / 2))); g.y = Math.max(0, Math.min(m, Math.round(y - n / 2))); this.onGhost(); };
+    const karo = p => this.toGrid(...p).map(Math.floor);
     cv.addEventListener('pointerdown', e => {
       cv.setPointerCapture(e.pointerId); this.pointers.set(e.pointerId, at(e)); moved = 0; pinch = 0;
+      if (this.sur) { if (this.pointers.size === 1) { this.sur.bas = karo(at(e)); this.surYolu(this.sur.bas); } else { this.sur.bas = null; this.sur.yol = []; this.onSur?.(); } return; }
       if (this.ghost && this.pointers.size === 1) { const [x, y] = this.toGrid(...at(e)), g = this.ghost, n = BUILDINGS[g.type].size; drag = x > g.x - 0.6 && x < g.x + n + 0.6 && y > g.y - 0.6 && y < g.y + n + 0.6; } else drag = false;
     });
     cv.addEventListener('pointermove', e => {
@@ -63,11 +70,29 @@ export class City {
       if (!old) { if (this.ghost && e.pointerType === 'mouse') moveGhost(p); return; }
       this.pointers.set(e.pointerId, p); moved += Math.hypot(p[0] - old[0], p[1] - old[1]);
       if (this.pointers.size === 2) { const [a, b] = [...this.pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; moved = 99; }
-      else if (drag) moveGhost(p); else if (moved > 6) { this.px += p[0] - old[0]; this.py += p[1] - old[1]; this.clamp(); }
+      else if (this.sur) { if (this.sur.bas) this.surYolu(karo(p)); } else if (drag) moveGhost(p); else if (moved > 6) { this.px += p[0] - old[0]; this.py += p[1] - old[1]; this.clamp(); }
     });
-    const up = e => { const had = this.pointers.delete(e.pointerId); if (!had || e.type === 'pointercancel' || moved > 6) return; if (this.ghost) moveGhost(at(e)); else { const l = this.hitLand(...at(e)); if (l != null) { this.land = l; this.selected = null; this.onLand(l); return; } this.land = null; const b = this.hit(...at(e)); this.selected = b?.id ?? null; this.onSelect(b ?? null); } };
+    const up = e => { const had = this.pointers.delete(e.pointerId); if (this.sur) { const y = this.sur.yol; this.sur.bas = null; if (had && e.type !== 'pointercancel' && y.length) this.onSurBitti(y); else { this.sur.yol = []; this.onSur?.(); } return; } if (!had || e.type === 'pointercancel' || moved > 6) return; if (this.ghost) moveGhost(at(e)); else { const l = this.hitLand(...at(e)); if (l != null) { this.land = l; this.selected = null; this.onLand(l); return; } this.land = null; const b = this.hit(...at(e)); this.selected = b?.id ?? null; this.onSelect(b ?? null); } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0014), e.offsetX, e.offsetY); }, { passive: false });
+  }
+  /** Duvar döşeme kipi; tip: cit, sur, kapi, sil ya da null (kapat). */
+  surKipi(tip) { this.sur = tip ? { tip, bas: null, yol: [] } : null; this.ghost = null; this.selected = null; this.land = null; }
+  /** Başlanan karodan parmağın altına köşeli bir hat çizer. */
+  surYolu([x, y]) {
+    const s = this.getState(), [a, b] = this.sur.bas, out = [], ekle = (i, j) => { if (out.length < 80 && !out.some(p => p[0] === i && p[1] === j)) out.push([i, j]); }, dx = Math.sign(x - a), dy = Math.sign(y - b);
+    if (this.sur.tip === 'kapi') ekle(x, y); else if (Math.abs(x - a) >= Math.abs(y - b)) { for (let i = a; i !== x + dx; i += dx || 1) { ekle(i, b); if (!dx) break; } for (let j = b; j !== y + dy; j += dy || 1) { ekle(x, j); if (!dy) break; } }
+    else { for (let j = b; j !== y + dy; j += dy || 1) { ekle(a, j); if (!dy) break; } for (let i = a; i !== x + dx; i += dx || 1) { ekle(i, y); if (!dx) break; } }
+    this.sur.yol = out.filter(([i, j]) => this.sur.tip === 'sil' ? s.surlar[`${i},${j}`] : surKonur(s, i, j) && s.surlar[`${i},${j}`] !== this.sur.tip); this.onSur?.();
+  }
+  /** Duvar parçalarını çizim sırasına ekler. */
+  duvar(c, s, items) {
+    const G = s.surlar, e = s.age, tip = (x, y) => G[`${x},${y}`];
+    for (const k in G) {
+      const [x, y] = k.split(',').map(Number), t = G[k], [X, Y] = iso(x + 0.5, y + 0.5), sx = tip(x + 1, y), sy = tip(x, y + 1), h = t === 'cit' ? 'c' : 's';
+      if (t === 'kapi') { const yon = (tip(x, y - 1) ? 1 : 0) + (sy ? 1 : 0) > (tip(x - 1, y) ? 1 : 0) + (sx ? 1 : 0) ? 'y' : 'x'; items.push([x + y + 1, () => drawWall(c, `k${yon}${e}`, X, Y)]); } else items.push([x + y + 1, () => drawWall(c, `${h}d${e}`, X, Y)]);
+      for (const [o, yon] of [[sx, 'x'], [sy, 'y']]) { if (!o || (o === 'kapi' && t === 'kapi')) continue; const m = (t === 'cit' || o === 'cit') ? 'c' : 's', yarim = t === 'kapi' ? 2 : o === 'kapi' ? 1 : 0; items.push([x + y + 1.5, () => drawWall(c, `${m}${yon}${e}`, X, Y, 1, yarim)]); }
+    }
   }
   clamp() { const k = this.acik; if (!k) return; const z = this.zoom; this.px = -Math.max(k[0], Math.min(k[1], -this.px / z)) * z; this.py = -Math.max(k[2], Math.min(k[3], -this.py / z)) * z; }
   /** Açılabilir bölgelerin işaret yerleri (dünya pikseli). */
@@ -99,8 +124,9 @@ export class City {
   }
   /** Şehrin zemini: temeller, yollar ve ağaçların yeri. Yerleşim değişince bir kez çizilir. */
   ground(s) {
-    const T = img(`doku/yol${s.age}`), ok = ready(T), key = ok + '|' + s.age + '|' + s.toprak.length + '|' + s.buildings.map(b => `${b.type}${b.x},${b.y}`).join(';'); if (this.gKey === key) return this.gImg; this.gKey = key;
-    const used = new Set(); this.used = used; const anah = (x, y) => x * 1000 + y, bos = (x, y) => kurulur(x, y) && owns(s, bolgeNo(x, y)) && !used.has(anah(x, y));
+    const T = img(`doku/yol${s.age}`), ok = ready(T), key = ok + '|' + s.age + '|' + s.toprak.length + '|' + s.buildings.map(b => `${b.type}${b.x},${b.y}`).join(';') + '|' + Object.keys(s.surlar ?? {}).map(k => k + s.surlar[k][0]).join(); if (this.gKey === key) return this.gImg; this.gKey = key;
+    const used = new Set(); this.used = used; const anah = (x, y) => x * 1000 + y, bos = (x, y) => kurulur(x, y) && owns(s, bolgeNo(x, y)) && !used.has(anah(x, y)); const duvar = new Set();
+    for (const k in s.surlar) { const [x, y] = k.split(',').map(Number); duvar.add(anah(x, y)); if (s.surlar[k] !== 'kapi') used.add(anah(x, y)); }
     for (const b of s.buildings) { const n = BUILDINGS[b.type].size; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) used.add(anah(b.x + i, b.y + j)); }
     // Yollar: her binanın önünden var olan yola en kısa yürüyüş.
     const m = s.buildings.find(b => b.type === 'merkez'), road = new Set(); this.road = road; const cevre = b => { const n = BUILDINGS[b.type].size, o = []; for (let i = 0; i < n; i++) o.push([b.x + i, b.y + n], [b.x + n, b.y + i], [b.x + i, b.y - 1], [b.x - 1, b.y + i]); return o.filter(p => bos(...p)); }, kapi = [];
@@ -127,7 +153,7 @@ export class City {
     // Ağaç ve kayalar: ormanda sık, ovada seyrek, çölde az.
     this.decor = []; const g = gezegen(s.age), sik = { a: [0.8, 0.13, 0.34][g], o: 0.07, c: 0.03, k: 0.02 };
     for (let y = 1; y < DUNYA - 1; y++) for (let x = 1; x < DUNYA - 1; x++) {
-      const a = arazi(x, y), k = anah(x, y); if (!sik[a] || used.has(k) || road.has(k) || this.uzak(x, y) > 18) continue; let yak = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yak += used.has(anah(x + i, y + j)); const koru = a === 'o' && puruz(x / 5 + 40, y / 5) > 0.68 ? 0.4 : 0;
+      const a = arazi(x, y), k = anah(x, y); if (!sik[a] || used.has(k) || duvar.has(k) || road.has(k) || this.uzak(x, y) > 18) continue; let yak = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yak += used.has(anah(x + i, y + j)); const koru = a === 'o' && puruz(x / 5 + 40, y / 5) > 0.68 ? 0.4 : 0;
       for (let n = 0; n < (a === 'a' && !g ? 2 : 1); n++) { if (hash(x + 31 + n * 57, y + 17) > (sik[a] + koru) * (yak ? 0.3 : 1)) continue; const t = hash(x + 5 + n * 13, y + 91), kaya = a === 'c' ? 0.55 : a === 'k' ? 0.6 : 0.09, era = a === 'c' && !g ? 1 : s.age, v = a === 'c' && !g ? 0 : t * 977 % 3 | 0; this.decor.push({ x: x + 0.15 + 0.7 * hash(x + n * 71, y + 40), y: y + 0.15 + 0.7 * hash(x + 40, y + n * 29), ad: t < kaya ? `kaya${era}${t * 50 % 2 | 0}` : `agac${era}${v}`, k: 0.74 + 0.4 * hash(x + 8 + n, y + 3) }); }
     }
     for (const d of this.decor) d.p = iso(d.x, d.y); this.gImg = { cv, x: X0, y: Y0, w, h }; return this.gImg;
@@ -145,24 +171,30 @@ export class City {
     const G = this.ground(s); c.drawImage(G.cv, G.x, G.y, G.w, G.h);
     const items = [], gor = ([x, y], m) => { const a = ox + x * z, b = oy + y * z; return a > -m && b > -m * 0.4 && a < this.W + m && b < this.H + m; }; if (dt || !this.people.length) this.walkers(s, dt);
     for (const b of s.buildings) { if (this.ghost?.id === b.id) continue; const n = BUILDINGS[b.type].size; items.push([b.x + b.y + n, () => this.building(c, b, n, now, T)]); }
-    for (const d of this.decor) if (gor(d.p, 90 * z)) items.push([d.x + d.y, () => drawProp(c, d.ad, ...d.p, d.k)]);
+    this.duvar(c, s, items); for (const d of this.decor) if (gor(d.p, 90 * z)) items.push([d.x + d.y, () => drawProp(c, d.ad, ...d.p, d.k)]);
     for (const w of this.people) { const dx = w.tx - w.x, dy = w.ty - w.y, x = w.x + dx * w.k + 0.5, y = w.y + dy * w.k + 0.5; items.push([x + y, () => { const [a, b] = iso(x, y); drawVillager(c, s.age, w.kadin, dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3, Math.floor(w.t / 2.2) % 2, a, b); }]); }
-    items.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
-    this.clouds(c, s, T, z, ox, oy); this.dark(c, s, sis, t, ox, oy, z);
+    items.sort((a, b) => a[0] - b[0]).forEach(i => i[1]()); this.gunes(c, s, ox, oy, z);
+    if (ayar.bulut) this.clouds(c, s, T, z, ox, oy); this.dark(c, s, sis, t, ox, oy, z);
+    if (this.sur) for (const [x, y] of this.sur.yol) poly(c, [[x + 0.06, y + 0.06], [x + 0.94, y + 0.06], [x + 0.94, y + 0.94], [x + 0.06, y + 0.94]], this.sur.tip === 'sil' ? 'rgba(255,107,90,.55)' : 'rgba(143,224,138,.55)', '#fff');
     if (this.ghost) for (let y = this.ghost.y - 7; y < this.ghost.y + 9; y++) for (let x = this.ghost.x - 7; x < this.ghost.x + 9; x++) if (kurulur(x, y) && owns(s, bolgeNo(x, y)) && !this.used.has(x * 1000 + y)) { c.globalAlpha = Math.max(0, 0.3 - Math.hypot(x - this.ghost.x, y - this.ghost.y) * 0.035); poly(c, [[x + 0.04, y + 0.04], [x + 0.96, y + 0.04], [x + 0.96, y + 0.96], [x + 0.04, y + 0.96]], null, '#fff'); c.globalAlpha = 1; }
-    if (!this.ghost && this.onLand) this.plaka(c, s, ox, oy, z);
-    if (this.ghost) { const g = this.ghost, n = BUILDINGS[g.type].size, ok = this.ghostOk(); c.globalAlpha = 0.6; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) poly(c, [[g.x + i, g.y + j, 0], [g.x + i + 1, g.y + j, 0], [g.x + i + 1, g.y + j + 1, 0], [g.x + i, g.y + j + 1, 0]], ok ? '#8fe08a' : '#ff6b5a', '#fff'); c.globalAlpha = 0.88; drawBuilding(c, g.type, g.level, ...iso(g.x, g.y)); c.globalAlpha = 1; }
+    if (!this.ghost && !this.sur && this.onLand) this.plaka(c, s, ox, oy, z);
+    if (this.ghost) { const g = this.ghost, n = BUILDINGS[g.type].size, ok = this.ghostOk(); c.globalAlpha = 0.6; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) poly(c, [[g.x + i, g.y + j, 0], [g.x + i + 1, g.y + j, 0], [g.x + i + 1, g.y + j + 1, 0], [g.x + i, g.y + j + 1, 0]], ok ? '#8fe08a' : '#ff6b5a', '#fff'); c.globalAlpha = 0.88; drawBuilding(c, g.type, g.level, ...iso(g.x, g.y), 1, s.imp); c.globalAlpha = 1; }
   }
   /** Dünya görseli (görünen parçaları), üstünde akan su ve çağın havası. */
   world(c, s, T, z) {
     const g = gezegen(s.age), [ox, oy] = this.origin(); c.fillStyle = `rgb(${KARA[g]})`; c.fillRect(0, 0, this.W, this.H);
     for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { const x = ox + (i - 4) * 1024 * z, y = oy + j * 1024 * z, w = 1024 * z; if (x > this.W || y > this.H || x + w < 0 || y + w < 0) continue; const m = img(`dunya/${g}-${i}-${j}`); if (ready(m)) c.drawImage(m, x, y, w + 0.6, w + 0.6); }
     const su = img('doku/su2'), ms = img('dunya/su');
-    if (!g && ready(su) && ready(ms)) {
+    if (!g && ayar.kalite !== 'dusuk' && ready(su) && ready(ms)) {
       const k = 0.5, W = Math.ceil(this.W * k), H = Math.ceil(this.H * k), o = this.suCv ??= document.createElement('canvas'); if (o.width !== W || o.height !== H) { o.width = W; o.height = H; } const d = o.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; const p = this.suDesen ??= d.createPattern(su, 'repeat'), kat = (b, x, y) => { p.setTransform(new DOMMatrix([b * z * k, 0, 0, b * z * k * 0.8, (ox + x * z) * k, (oy + y * z) * k])); d.fillStyle = p; d.fillRect(0, 0, W, H); };
       kat(0.62, T * 7, T * 3.4); d.globalCompositeOperation = 'source-over'; d.globalAlpha = 0.5; kat(0.9, -T * 4.8, T * 4.2); d.globalAlpha = 1; d.globalCompositeOperation = 'destination-in'; d.drawImage(ms, (ox - 4096 * z) * k, oy * k, 8192 * z * k, 4096 * z * k); c.globalAlpha = 0.42; c.drawImage(o, 0, 0, this.W, this.H); c.globalAlpha = 1;
     }
     if (HAVA[s.age]) { c.globalCompositeOperation = 'multiply'; c.fillStyle = HAVA[s.age]; c.fillRect(0, 0, this.W, this.H); c.globalCompositeOperation = 'source-over'; }
+  }
+  /** Akşam ve gece: sahneye renk çarpar, binaların çevresine sıcak ışık bırakır. */
+  gunes(c, s, ox, oy, z) {
+    const I = gunIsigi(); if (!I) return; c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = I[0]; c.fillRect(-ox / z, -oy / z, this.W / z, this.H / z); c.globalCompositeOperation = 'lighter';
+    for (const b of s.buildings) { if (!b.level) continue; const n = BUILDINGS[b.type].size, [x, y] = iso(b.x + n * 0.62, b.y + n * 0.62), R = n * 42, q = c.createRadialGradient(x, y - 10, 0, x, y - 10, R), renk = s.age < 7 ? '255,178,92' : '120,190,255'; q.addColorStop(0, `rgba(${renk},${0.42 * I[1]})`); q.addColorStop(1, `rgba(${renk},0)`); c.fillStyle = q; c.fillRect(x - R, y - 10 - R, R * 2, R * 2); } c.restore();
   }
   clouds(c, s, T, z, ox, oy) {
     if (s.age > 7) return; c.save(); c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -183,7 +215,7 @@ export class City {
   building(c, b, n, now, T) {
     const [x, y] = iso(b.x, b.y), [mx, my] = iso(b.x + n / 2, b.y + n / 2);
     if (this.selected === b.id && !this.ghost) poly(c, [[b.x, b.y, 0], [b.x + n, b.y, 0], [b.x + n, b.y + n, 0], [b.x, b.y + n, 0]], 'rgba(255,255,255,.4)', '#fff');
-    if (b.level) drawBuilding(c, b.type, b.level, x, y);
+    if (b.level) drawBuilding(c, b.type, b.level, x, y, 1, this.getState().imp);
     if (b.up) {
       const k = Math.max(0, Math.min(1, (now - b.up.start) / (b.up.end - b.up.start))); const e = this.getState().age, m = e > 5 ? 2 : 1; drawProp(c, (b.level ? `iskele${m}` : `temel${e < 3 ? 0 : m}`) + n, x, y);
       const w = 26 + n * 9, by = my - n * 30 - 12; c.fillStyle = '#23272c'; c.beginPath(); c.roundRect(mx - w / 2 - 2, by - 2, w + 4, 10, 5); c.fill(); c.fillStyle = ERA[this.getState().age].accent; c.beginPath(); c.roundRect(mx - w / 2, by, Math.max(6, w * k), 6, 3); c.fill();
@@ -192,9 +224,9 @@ export class City {
 }
 /** Giriş ekranı: aynı şehir on çağdan geçer. */
 export function introScene(canvas) {
-  const mk = age => ({ age, toprak: [], buildings: [['merkez', 4, 4], ['ev', 1, 4], ['gida', 4, 1], ['arastirma', 8, 4], ['kisla', 4, 8], ['altin', 1, 7], ['malzeme', 8, 1], ['ev', 1, 1], ['savunma', 8, 8], ['savunma', 10, 10], ['komuta', 9, 7]].map(([type, x, y], id) => ({ id, type, x: x + 58, y: y + 58, level: age * 3 + 2, up: null })) });
-  let s = mk(0); preload(eraImages(1)); const city = new City(canvas, { getState: () => s, now: () => 0, onSelect() {}, onGhost() {} });
+  let tur = Math.random() * 6 | 0; const mk = age => ({ age, imp: EMP_IDS[tur % 6], toprak: [], surlar: {}, buildings: [['merkez', 4, 4], ['ev', 1, 4], ['gida', 4, 1], ['arastirma', 8, 4], ['kisla', 4, 8], ['altin', 1, 7], ['malzeme', 8, 1], ['ev', 1, 1], ['savunma', 8, 8], ['savunma', 10, 10], ['komuta', 9, 7]].map(([type, x, y], id) => ({ id, type, x: x + 58, y: y + 58, level: age * 3 + 2, up: null })) });
+  let s = mk(0); preload(eraImages(1, s.imp)); const city = new City(canvas, { getState: () => s, now: () => 0, onSelect() {}, onGhost() {} });
   city.zoom = Math.min(1.15, Math.max(0.5, innerWidth / 900)); city.look(0, 2090 + innerHeight * 0.2 / city.zoom); canvas.style.pointerEvents = 'none';
-  const timer = setInterval(() => { s = mk((s.age + 1) % 10); preload(eraImages((s.age + 1) % 10)); document.documentElement.style.setProperty('--cag', ERA[s.age].accent); }, 2600);
+  const timer = setInterval(() => { if (s.age === 9) tur++; s = mk((s.age + 1) % 10); preload(eraImages((s.age + 1) % 10, s.age === 9 ? EMP_IDS[(tur + 1) % 6] : s.imp)); document.documentElement.style.setProperty('--cag', ERA[s.age].accent); }, 2600);
   return () => { clearInterval(timer); city.destroy(); };
 }
