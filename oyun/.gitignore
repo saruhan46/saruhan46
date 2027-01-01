@@ -1,0 +1,6 @@
+veri/
+node_modules/
+__pycache__/
+araclar/gorsel/cikti/
+android/cikti/
+*.jks
