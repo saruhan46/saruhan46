@@ -4,8 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.BorderColor
@@ -82,6 +85,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -98,6 +102,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saruhan.ajanda.R
@@ -132,7 +137,7 @@ private const val ERASER = 10f
 /** The most a text field can be asked to measure, in pixels; its own words may still be longer. */
 private const val LONGEST = 200_000
 
-enum class InkTool { PEN, HIGHLIGHTER, ERASER }
+enum class InkTool { HAND, PEN, HIGHLIGHTER, ERASER }
 
 private val Widths get() = listOf(1.6f to t("İnce"), 2.6f to t("Orta"), 4.5f to t("Kalın"))
 
@@ -299,19 +304,22 @@ private fun PageToolbar(state: PageState, pen: PenState, settings: Settings, foc
 private fun InkTools(state: PageState, pen: PenState, settings: Settings) {
     val colors = inkColors()
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        ToolButton(Icons.Outlined.PanTool, t("Sayfayı gezdir"), selected = pen.tool == InkTool.HAND) { pen.tool = InkTool.HAND }
         ToolButton(Icons.Rounded.Edit, t("Kalem"), selected = pen.tool == InkTool.PEN) { pen.tool = InkTool.PEN }
         ToolButton(Icons.Rounded.BorderColor, t("Fosforlu kalem"), selected = pen.tool == InkTool.HIGHLIGHTER) {
             pen.tool = InkTool.HIGHLIGHTER
         }
         ToolButton(ImageVector.vectorResource(R.drawable.ic_eraser), t("Silgi"), selected = pen.tool == InkTool.ERASER) { pen.tool = InkTool.ERASER }
-        ToolButton(Icons.Outlined.TouchApp, t("Parmakla çiz"), selected = settings.fingerDraws) {
-            settings.fingerDraws = !settings.fingerDraws
+        val fingerDraws = settings.fingerDraws && pen.tool != InkTool.HAND
+        ToolButton(Icons.Outlined.TouchApp, t("Parmakla çiz"), selected = fingerDraws) {
+            settings.fingerDraws = !fingerDraws
+            if (pen.tool == InkTool.HAND) pen.tool = InkTool.PEN
         }
         VerticalDivider(Modifier.heightIn(max = 28.dp).padding(horizontal = 6.dp))
         colors.forEachIndexed { i, color ->
             ColorDot(color, InkNames[i], pen.color == i) {
                 pen.color = i
-                if (pen.tool == InkTool.ERASER) pen.tool = InkTool.PEN
+                if (pen.tool == InkTool.ERASER || pen.tool == InkTool.HAND) pen.tool = InkTool.PEN
             }
         }
         Menu(Icons.Rounded.LineWeight, t("Kalınlık"), Widths, { it.second }, { it.first == pen.width }) { pen.width = it.first }
@@ -361,7 +369,7 @@ private fun <T> Menu(
 }
 
 /** How far a page reaches: past its contents and past what is in view, so that scrolling never meets an end. */
-private fun reach(scrolled: Int, view: Int, contents: Float) = maxOf(contents.toInt() + view / 2, (scrolled / view + 2) * view)
+private fun reach(scrolled: Int, view: Int, contents: Float) = maxOf(contents.toInt() + view / 2, (scrolled / view + 3) * view)
 
 @Composable
 private fun PageSurface(state: PageState, pen: PenState, settings: Settings, focus: FocusRequester, modifier: Modifier) {
@@ -385,6 +393,12 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, foc
         }
         val height by remember(state, viewHeight, unit) { derivedStateOf { reach(down.value, viewHeight, state.inkEnd.y * unit) } }
         fun DrawScope.onPage(draw: DrawScope.() -> Unit) = translate(-across.value.toFloat(), -down.value.toFloat()) { scale(unit, Offset.Zero, draw) }
+        val scope = rememberCoroutineScope()
+        val fling = ScrollableDefaults.flingBehavior()
+        fun glide(velocity: Velocity) {
+            scope.launch { across.scroll { with(fling) { performFling(-velocity.x) } } }
+            scope.launch { down.scroll { with(fling) { performFling(-velocity.y) } } }
+        }
         // The page itself is the same in every language, so that text stays beside its ink.
         CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalLayoutDirection provides LayoutDirection.Ltr) {
             Layout(
@@ -405,7 +419,8 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, foc
                     }
                     PageText(state, focus)
                 },
-                Modifier.fillMaxSize().verticalScroll(down).horizontalScroll(across).testTag("page").inkInput(state, pen, settings, across, down, unit),
+                Modifier.fillMaxSize().verticalScroll(down).horizontalScroll(across).testTag("page")
+                    .inkInput(state, pen, settings, wide, across, down, unit, ::glide),
             ) { (paper, ink, live, text), _ ->
                 // Only the text is as long as the page; the rest covers just what is in view.
                 val view = Constraints.fixed(viewWidth, viewHeight)
@@ -419,15 +434,31 @@ private fun PageSurface(state: PageState, pen: PenState, settings: Settings, foc
                 }
             }
         }
+        ScrollBars(wide, across, down, scheme.outline)
         val away by remember(viewHeight) { derivedStateOf { across.value > 0 || down.value > viewHeight } }
         if (away) {
-            val scope = rememberCoroutineScope()
             FilledTonalIconButton(
                 { scope.launch { across.animateScrollTo(0) }; scope.launch { down.animateScrollTo(0) } },
                 Modifier.align(Alignment.BottomEnd).padding(12.dp),
             ) { Icon(Icons.Rounded.NorthWest, t("Sayfanın başına dön")) }
         }
     }
+}
+
+/** Shows where on the page the view is; on lined paper nothing else tells that it moved sideways. */
+@Composable
+private fun BoxScope.ScrollBars(wide: Boolean, across: ScrollState, down: ScrollState, color: Color) = Canvas(Modifier.matchParentSize()) {
+    val edge = 5.dp.toPx()
+    val inset = 14.dp.toPx()
+    fun bar(scroll: ScrollState, view: Float, at: (Float) -> Offset) {
+        if (scroll.maxValue == 0 || scroll.maxValue == Int.MAX_VALUE) return
+        val track = view - 2 * inset
+        val length = (track * view / (view + scroll.maxValue)).coerceAtLeast(24.dp.toPx())
+        val start = inset + (track - length) * scroll.value / scroll.maxValue
+        drawLine(color.copy(alpha = .6f), at(start), at(start + length), 4.dp.toPx(), StrokeCap.Round)
+    }
+    if (wide) bar(across, size.width) { Offset(it, size.height - edge) }
+    bar(down, size.height) { Offset(size.width - edge, it) }
 }
 
 @Composable
@@ -527,67 +558,109 @@ private fun outlinePath(points: List<InkPoint>, width: Float) = Path().apply {
 }
 
 /**
- * Takes pen input before the text field and scrolling see it. Fingers pass through to them unless
- * "Parmakla çiz" is on; then one finger draws and two scroll.
+ * Takes pen input before the text field and scrolling see it. A finger moves the page unless "Parmakla çiz" is on;
+ * then one finger draws and two move it. With the hand, the pen moves it too.
  */
-private fun Modifier.inkInput(state: PageState, pen: PenState, settings: Settings, across: ScrollState, down: ScrollState, unit: Float) =
-    pointerInput(state, unit) {
-        awaitPointerEventScope {
-            var active: PointerId? = null
-            var erasing = false
-            var twoFinger = false
-            fun put(change: PointerInputChange) {
-                change.historical.forEach { h ->
-                    if (erasing) state.erase(h.position.x / unit, h.position.y / unit)
-                    else state.extend(InkPoint(h.position.x / unit, h.position.y / unit, pressure(change)))
+private fun Modifier.inkInput(
+    state: PageState, pen: PenState, settings: Settings, wide: Boolean, across: ScrollState, down: ScrollState, unit: Float, glide: (Velocity) -> Unit,
+) = pointerInput(state, unit, wide) {
+    awaitPointerEventScope {
+        var active: PointerId? = null
+        var erasing = false
+        // Fingers that may yet move the page or only tap it, and since when; then the page following them.
+        var resting: Long? = null
+        var moving = false
+        var moved = Offset.Zero
+        val speed = VelocityTracker()
+        fun put(change: PointerInputChange) {
+            change.historical.forEach { h ->
+                if (erasing) state.erase(h.position.x / unit, h.position.y / unit)
+                else state.extend(InkPoint(h.position.x / unit, h.position.y / unit, pressure(change)))
+            }
+            val x = change.position.x / unit
+            val y = change.position.y / unit
+            if (erasing) state.erase(x, y) else state.extend(InkPoint(x, y, pressure(change)))
+        }
+        fun finish() {
+            if (erasing) state.finishErase() else state.finish(pen)
+            active = null
+        }
+        fun draws(c: PointerInputChange) = if (pen.tool == InkTool.HAND) false else c.isPen() || settings.fingerDraws && c.type == PointerType.Touch
+        state.live.clear()
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val held = event.changes.filter { it.pressed && it.previousPressed && (it.isPen() || it.type == PointerType.Touch) }
+            val touches = event.changes.filter { it.type == PointerType.Touch && it.pressed }
+            val by = if (held.isEmpty()) Offset.Zero else held.fold(Offset.Zero) { sum, c -> sum + c.position - c.previousPosition } / held.size.toFloat()
+            fun move(by: Offset) {
+                across.dispatchRawDelta(-by.x)
+                down.dispatchRawDelta(-by.y)
+            }
+            if (moving) {
+                move(by)
+                moved += by
+                if (held.isNotEmpty()) speed.addPosition(event.changes.first().uptimeMillis, moved)
+                event.changes.forEach { it.consume() }
+                if (event.changes.none { it.pressed }) {
+                    moving = false
+                    val most = viewConfiguration.maximumFlingVelocity
+                    glide(speed.calculateVelocity(Velocity(most, most)))
                 }
-                val x = change.position.x / unit
-                val y = change.position.y / unit
-                if (erasing) state.erase(x, y) else state.extend(InkPoint(x, y, pressure(change)))
+                continue
             }
-            fun finish() {
-                if (erasing) state.finishErase() else state.finish(pen)
-                active = null
+            fun startMoving() {
+                moving = true
+                resting = null
+                moved = Offset.Zero
+                speed.resetTracking()
             }
-            state.live.clear()
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val touches = event.changes.filter { it.type == PointerType.Touch && it.pressed }
-                if (twoFinger) {
-                    if (touches.size >= 2) {
-                        across.dispatchRawDelta(-touches.map { it.position.x - it.previousPosition.x }.average().toFloat())
-                        down.dispatchRawDelta(-touches.map { it.position.y - it.previousPosition.y }.average().toFloat())
+            resting?.let { since ->
+                moved += by
+                val now = event.changes.first().uptimeMillis
+                when {
+                    event.changes.none { it.pressed } -> resting = null
+                    // Held still for long, it selects text instead.
+                    now - since > viewConfiguration.longPressTimeoutMillis && event.changes.none { it.isPen() } && moved.getDistance() < viewConfiguration.touchSlop -> resting = null
+                    moved.getDistance() > viewConfiguration.touchSlop -> {
+                        move(moved)
+                        startMoving()
+                        event.changes.forEach { it.consume() }
                     }
-                    event.changes.forEach { it.consume() }
-                    twoFinger = touches.isNotEmpty()
+                }
+            }
+            if (moving) continue
+            val current = event.changes.find { it.id == active }
+            if (current == null) {
+                if (active != null) finish()
+                val begun = event.changes.find { it.pressed && !it.previousPressed && !it.isConsumed } ?: continue
+                if (!draws(begun)) {
+                    // On a page of fixed width a finger is left to the scrolling around it, which also turns the days.
+                    if (resting == null && (begun.isPen() || wide && begun.type == PointerType.Touch)) {
+                        resting = begun.uptimeMillis
+                        moved = Offset.Zero
+                    }
                     continue
                 }
-                val current = event.changes.find { it.id == active }
-                if (current == null) {
-                    if (active != null) finish()
-                    val down = event.changes.find { c ->
-                        c.pressed && !c.previousPressed && !c.isConsumed &&
-                            (c.isPen() || settings.fingerDraws && c.type == PointerType.Touch)
-                    } ?: continue
-                    active = down.id
-                    erasing = pen.tool == InkTool.ERASER || down.type == PointerType.Eraser ||
-                        down.isPen() && (event.buttons.isPrimaryPressed || event.buttons.isSecondaryPressed) // barrel buttons
-                    put(down)
-                } else if (!current.pressed) {
-                    finish()
-                } else if (!current.isPen() && touches.size >= 2) {
-                    state.live.clear()
-                    if (erasing) state.finishErase()
-                    active = null
-                    twoFinger = true
-                } else {
-                    put(current)
-                }
-                // Also swallows a palm resting on the page while the pen is down.
-                event.changes.forEach { it.consume() }
+                resting = null
+                active = begun.id
+                erasing = pen.tool == InkTool.ERASER || begun.type == PointerType.Eraser ||
+                    begun.isPen() && (event.buttons.isPrimaryPressed || event.buttons.isSecondaryPressed) // barrel buttons
+                put(begun)
+            } else if (!current.pressed) {
+                finish()
+            } else if (!current.isPen() && touches.size >= 2) {
+                state.live.clear()
+                if (erasing) state.finishErase()
+                active = null
+                startMoving()
+            } else {
+                put(current)
             }
+            // Also swallows a palm resting on the page while the pen is down.
+            event.changes.forEach { it.consume() }
         }
     }
+}
 
 private fun PointerInputChange.isPen() = type == PointerType.Stylus || type == PointerType.Eraser
 

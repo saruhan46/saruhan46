@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -187,6 +188,44 @@ class AppTest {
         rule.onNodeWithContentDescription("Sayfanın başına dön").performClick()
         rule.waitForIdle(); dot(); until { ends().size == 3 }
         assertEquals(1, ends().count { it.x < 720 && it.y < 1000 })
+    }
+
+    @Test fun `the hand moves a notebook page every way with a finger or the pen, and draws nothing`() {
+        val book = Notebook(title = "Defter")
+        app.repository.save(book); app.repository.save(Page(notebookId = book.id, text = "Bir iki üç"))
+        rule.onNodeWithText("Notlar").performClick(); until { shown("Defter") }
+        rule.onNodeWithText("Defter").performClick(); until { rule.onAllNodesWithTagCount("page") == 1 }
+        val page = rule.onNodeWithTag("page")
+        fun at() = rule.runOnIdle { page.fetchSemanticsNode().config }.let {
+            Offset(it[SemanticsProperties.HorizontalScrollAxisRange].value(), it[SemanticsProperties.VerticalScrollAxisRange].value())
+        }
+        val root = page.fetchSemanticsNode().boundsInWindow.topLeft
+        fun drag(tool: Int, from: Offset, by: Offset) {
+            val start = SystemClock.uptimeMillis()
+            fun send(action: Int, step: Int) {
+                val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = tool })
+                val coords = arrayOf(MotionEvent.PointerCoords().apply { val p = root + from + by * (step / 10f); x = p.x; y = p.y; pressure = .5f; size = 1f })
+                val event = MotionEvent.obtain(start, start + step * 16L, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+                rule.runOnUiThread { rule.activity.window.decorView.dispatchTouchEvent(event) }
+                rule.waitForIdle()
+            }
+            send(MotionEvent.ACTION_DOWN, 0)
+            for (i in 1..10) send(MotionEvent.ACTION_MOVE, i)
+            send(MotionEvent.ACTION_UP, 10)
+        }
+        // A finger moves it at once; where fingers draw, and with the pen, the hand does.
+        for ((tool, hand) in listOf(MotionEvent.TOOL_TYPE_FINGER to false, MotionEvent.TOOL_TYPE_FINGER to true, MotionEvent.TOOL_TYPE_STYLUS to true)) {
+            if (hand && tool == MotionEvent.TOOL_TYPE_FINGER) rule.onNodeWithContentDescription("Parmakla çiz").performClick()
+            if (hand) rule.onNodeWithContentDescription("Sayfayı gezdir").performClick()
+            val first = at()
+            drag(tool, Offset(600f, 600f), Offset(-400f, -400f))
+            val far = at()
+            assertTrue("$first $far", far.x >= first.x + 380 && far.y >= first.y + 380)
+            drag(tool, Offset(200f, 200f), Offset(300f, 300f))
+            val back = at()
+            assertTrue("$far $back", back.x <= far.x - 280 && back.y <= far.y - 280)
+        }
+        assertEquals(0, runBlocking { app.dao.allStrokes() }.size)
     }
 
     @Test fun `lists are made with buttons and go on while typing`() {

@@ -17,8 +17,8 @@ android {
         applicationId = "com.saruhan.ajanda"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
     }
     signingConfigs {
         if (keystorePath != null) create("release") {
