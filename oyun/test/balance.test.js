@@ -5,7 +5,7 @@ import * as R from '../shared/rules.js';
 import { BUILDINGS, TECH_SLOTS, AGES } from '../shared/data.js';
 
 function play(stepMin, awakeHours) {
-  const s = R.newState(0), reached = [0];
+  const s = R.newState(0), reached = [0], sefer = [0, 0];
   let t = 0;
   const go = (type, data) => { try { R.act(s, { type, data }, t); return true; } catch (e) { if (!(e instanceof R.RuleError)) throw e; return false; } };
   while (s.age < R.MAX_AGE && t < 200 * 24 * R.HOUR) {
@@ -14,22 +14,29 @@ function play(stepMin, awakeHours) {
     R.advance(s, t);
     if (go('ageUp')) reached.push(t / R.HOUR);
     if (!s.research) for (const slot in TECH_SLOTS) if (go('research', { slot, age: s.age })) break;
+    const a = R.ageUp(s);
     // Çağ şartları tamamsa kaynağı çağ için biriktir.
-    if (R.ageUp(s)?.ready) continue;
-    const order = ['arastirma', 'ev', 'malzeme', 'gida', 'altin', 'depo'];
-    for (const type of order) if (s.buildings.filter(b => b.type === type).length < R.limit(type, s.age)) {
+    if (a?.ready) continue;
+    // Sefer şartı: ordu yeterince güçlenince saldır.
+    if (!a?.sart.find(x => x.tur === 'sefer').ok && Object.keys(s.units).length) {
+      const st = R.stageInfo(s.stage), guc = R.stackPower(R.stacksOf(s, s.units)), foe = R.stackPower(st.stacks);
+      if (st.age <= s.age && guc > foe * 1.1) { const w = R.campaign(s, { army: { ...s.units }, commander: null }, t, t); sefer[+w.win]++; }
+    }
+    if (!s.train.length && !a?.sart.find(x => x.tur === 'sefer').ok) for (const cls of ['agir', 'hizli', 'menzilli', 'piyade']) for (const n of [5, 2, 1]) if (go('train', { cls, age: s.age, n })) break;
+    for (const type of ['ev', 'malzeme', 'gida', 'arastirma', 'kisla', 'altin', 'depo', 'komuta']) if (s.buildings.filter(b => b.type === type).length < (type === 'kisla' ? 1 : R.limit(type, s.age))) {
       const y = R.freeSpot(s, type); if (y) go('build', { type, x: y[0], y: y[1] });
     }
-    for (const b of [...s.buildings].sort((p, q) => p.level - q.level || (q.type === 'merkez') - (p.type === 'merkez'))) go('upgrade', { id: b.id });
+    for (const b of [...s.buildings].sort((p, q) => p.level - q.level || (q.type === 'merkez') - (p.type === 'merkez') || (q.type === 'ev') - (p.type === 'ev'))) go('upgrade', { id: b.id });
   }
-  return { s, reached };
+  return { s, reached, sefer };
 }
 
 test('çağlar tıkanmadan geçilir', t => {
-  const { s, reached } = play(20, 16);
+  const { s, reached, sefer } = play(20, 16);
+  t.diagnostic(`sefer: ${sefer[1]} zafer, ${sefer[0]} yenilgi`);
   t.diagnostic('çağ başına saat: ' + reached.map((h, i) => `${AGES[i]} ${h.toFixed(1)}`).join(', '));
   assert.equal(s.age, R.MAX_AGE);
-  assert.ok(reached[1] < 4, 'ilk çağ ilk oturumda geçilmeli');
+  assert.ok(reached[1] < 5, 'ilk çağ ilk oturumda geçilmeli');
   const days = reached.at(-1) / 24;
   assert.ok(days > 7 && days < 45, `toplam ${days.toFixed(1)} gün`);
 });

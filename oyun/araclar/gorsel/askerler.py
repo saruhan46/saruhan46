@@ -5,13 +5,43 @@ import yapilar as Y
 PM = 19  # 1x ölçekte bir metrenin pikseli
 ADIM = {0: dict(ayak_r=(-.17, .12, 0), ayak_l=(.2, -.12, 0), kok=(0, 0, -.025)), 1: dict(ayak_r=(-.36, .09, .07), ayakr_e=38, ayak_l=(.32, -.09, .0), kok=(0, 0, -.055)), 2: dict(ayak_r=(.32, .09, 0), ayak_l=(-.36, -.09, .07), ayakl_e=38, kok=(0, 0, -.055))}
 SIRT = {}
+ADIM[3] = dict(ayak_r=(-.34, .13, .03), ayakr_e=30, ayak_l=(.4, -.1, 0), kok=(.1, 0, -.09))  # hamle
+# ---- İmparatorluk kılığı
+IMP = [None]
+DOGU = {'osmanli', 'mogol', 'cing', 'rus'}
+BASLIK = {
+ 'osmanli': dict(tunc='sivri', galea='sivri', sovalye='sivri', tuylu='kecebork', sako='fes'),
+ 'britanya': dict(galea='tunc', sako='ayi', modern='brodie'),
+ 'mogol': dict(tunc='kurk', galea='kurk', sovalye='sivri', tuylu='kurk', sako='kurk'),
+ 'cing': dict(tunc='hasir', galea='sivri', sovalye='sivri', tuylu='sancak', sako='sancak'),
+ 'rus': dict(tunc='kalpak', galea='sisak', sovalye='sisak', tuylu='kalpak', modern='usanka'),
+ 'ispanyol': dict(tuylu='morion'),
+}
+baslik_0 = baslik
+def baslik(tur, h, renk, m=None): return baslik_0(BASLIK.get(IMP[0], {}).get(tur, tur), h, renk, m)
+
+
+def kaftanli(s, cag, T):
+    """Doğu imparatorluklarının 2-4. çağ kılığı: uzun kaftan, kuşak, çizme, üstünde zırh ya da sırma."""
+    a = IMP[0]; B = s.bas(); K = mat('cloth', T); et = lambda alt: (lambda c: c[1] > alt and not kol(c)); gov = lambda *q, **k: (lambda c: govde(c, *q, **k)); ic = mat('cloth', {'osmanli': '#e6dcc4', 'mogol': '#8a5a34', 'cing': '#2c3f6b', 'rus': '#8c2c24'}[a])
+    s.kabuk(mat('cloth', '#4a3a30'), lambda c: pantolon(c, alt=-4.2), .2, kiris=.1); s.kabuk(LE('#3a2417' if a != 'cing' else '#17130f'), lambda c: c[1] < -4.2, .16, 'body', kiris=.06)
+    s.kabuk(K, gov(alt=.3, kolu=4.0, boyun=6.1), .18, kiris=.08); s.kabuk(K, et(-4.1), .2, 'helper-skirt', kiris=.24); s.kabuk(ic, lambda c: et(-4.1)(c) and abs(c[0]) < .22 and c[2] > 0, .26, 'helper-skirt'); s.kabuk(ic, lambda c: c[1] > 1.6 and 3.55 < abs(c[0]) < 4.05, .26); s.kabuk(mat('cloth', {'osmanli': '#d8b25a', 'mogol': '#c9682a', 'cing': '#a32a20', 'rus': '#d9c27a'}[a]), lambda c: govde(c, alt=.5, kolu=1.8) and c[1] < 1.25, .32, kiris=.05)
+    if cag < 4:
+        z = mat('mail', '#a9b0b6') if a in ('osmanli', 'rus') else LE('#5a3423'); s.kabuk(z, lambda c: govde(c, alt=1.2, kolu=1.6, boyun=5.8), .28, kalin=.008)
+        for i in range(4): y = 1.5 + i * .85; s.kabuk(ST() if a != 'mogol' else BZ(), lambda c, y=y: govde(c, alt=y, kolu=1.3) and c[1] < y + .6 and c[2] > .1 and not kol(c), .36, kalin=.006)
+        s.kabuk(ST() if a != 'mogol' else LE('#6a3c26'), lambda c: c[1] > 3.3 and 1.45 < abs(c[0]) < 2.5, .34, kalin=.008); s.kabuk(ST(), lambda c: c[1] > 1.6 and 3.0 < abs(c[0]) < 3.5, .28, kalin=.005)
+    else:
+        [s.kabuk(GD(), (lambda c, y=y: govde(c, alt=y, kolu=1.0) and c[1] < y + .14 and c[2] > .3 and abs(c[0]) < .85), .24, kalin=.003) for y in (1.9, 2.6, 3.3, 4.0, 4.7)]; bandolier(s, LE('#5a3a22'))
+    baslik({2: 'galea', 3: 'sovalye', 4: 'tuylu'}[cag], B, T)
+    if a != 'cing': s.sac('#2a1c14' if a != 'rus' else '#6b4a2c', sakalli, 2600, .22 if a != 'rus' else .7, tara=(0, -1, .5), carp=False, agirlik=.4, adim=4, kalin=.0016)
 
 
 def giydir(s, cag, T, sinif='piyade', h=None):
     """Çağın üniforması. T: takım rengi."""
     K = mat('cloth', T); koyu = mat('cloth', T, k=1); B = s.bas(); deri = tenmat('#c08a62' if cag not in (1,) else '#9a6440'); gov = lambda *a, **k: (lambda c: govde(c, *a, **k)); et = lambda alt: (lambda c: c[1] > alt and not kol(c))
     kap = lambda c: False
-    if cag == 0:
+    if 2 <= cag <= 4 and IMP[0] in DOGU: kaftanli(s, cag, T)
+    elif cag == 0:
         hd = LE('#7a5232'); s.kabuk(hd, lambda c: govde(c, alt=.2, kolu=2.05) and (c[0] < 1.0 or c[1] < 4.3), .16, kiris=.12); s.kabuk(hd, et(-2.2), .25, 'helper-skirt', kiris=.2); r = lambda c: govde(c, alt=.2, kolu=2.05) and (c[0] < 1.0 or c[1] < 4.3); s.sac('#5f3d22', r, 9000, .7, tara=(0, -1, .1), kabar=.55, agirlik=.4, carp=False, adim=5, kalin=.0028, kume=0) if True else 0
         sg = lambda c: c[1] < -5.4; s.kabuk(LE('#5a3a22'), sg, .16, 'body', kiris=.1); s.kabuk(K, lambda c: govde(c, alt=.55, kolu=1.8) and c[1] < 1.5, .3); s.kabuk(K, lambda c: 3.0 < abs(c[0]) < 3.5 and c[1] > 1.6, .1)
         s.sac('#2a1a10', sacli, 7000, 1.5, tara=lambda q: (q[0], -.3, -1), kalin=.0022, dalga=.5); s.sac('#2a1a10', sakalli, 3000, .5, tara=(0, -1, .3), carp=False, agirlik=.4, adim=5, kalin=.0018)
@@ -20,11 +50,11 @@ def giydir(s, cag, T, sinif='piyade', h=None):
     elif cag == 2:
         s.kabuk(K, gov(alt=.3, kolu=2.75), .14, kiris=.06); s.kabuk(K, et(-2.7), .12, 'helper-skirt', kiris=.18); z = IR()
         for i in range(6): y = .9 + i * .5; s.kabuk(z, lambda c, y=y: govde(c, alt=y - .02, kolu=1.75) and c[1] < y + .52 and not kol(c), .24 + .03 * (i % 2), kalin=.007)
-        s.kabuk(z, lambda c: 3.9 < c[1] < 5.6 and 1.0 < abs(c[0]) < 2.4, .3, kalin=.007); s.kabuk(LE('#4a2c1a'), et(-1.2), .24, 'helper-skirt', fonk=lambda p: -.1 if math.sin(math.atan2(p[0], p[2]) * 11) < 0 else 0); s.kabuk(LE(), lambda c: c[1] < -5.9, .1, 'body'); s.kabuk(BZ(), lambda c: -7.0 < c[1] < -3.9 and c[2] > .1, .13); baslik('galea', B, T); kask_sac(B, T, [((math.cos(a) * .139 - .004, 0, math.sin(a) * .146 - .010), (math.cos(a), 0, math.sin(a))) for a in [.45 + i * .25 for i in range(10)]])
+        s.kabuk(z, lambda c: 3.9 < c[1] < 5.6 and 1.0 < abs(c[0]) < 2.4, .3, kalin=.007); s.kabuk(LE('#4a2c1a'), et(-1.2), .24, 'helper-skirt', fonk=lambda p: -.1 if math.sin(math.atan2(p[0], p[2]) * 11) < 0 else 0); s.kabuk(LE(), lambda c: c[1] < -5.9, .1, 'body'); s.kabuk(BZ(), lambda c: -7.0 < c[1] < -3.9 and c[2] > .1, .13); baslik('galea', B, T); IMP[0] in (None, 'ispanyol') and kask_sac(B, T, [((math.cos(a) * .139 - .004, 0, math.sin(a) * .146 - .010), (math.cos(a), 0, math.sin(a))) for a in [.45 + i * .25 for i in range(10)]])
     elif cag == 3:
         ml = mat('mail', '#b5bcc2'); z = ST(); s.kabuk(ml, gov(alt=.3, kolu=4.0, boyun=6.2), .12); s.kabuk(ml, et(-3.0), .1, 'helper-skirt'); s.kabuk(K, gov(alt=.3, kolu=1.85), .22, kiris=.06); s.kabuk(K, et(-2.9), .22, 'helper-skirt', kiris=.22); s.kabuk(LE('#3a2417'), lambda c: govde(c, alt=.75, kolu=1.8) and c[1] < 1.15, .3); s.kabuk(z, lambda c: c[1] > 3.3 and 1.45 < abs(c[0]) < 2.5, .3, kalin=.007); s.kabuk(z, lambda c: c[1] > 1.6 and 2.85 < abs(c[0]) < 3.35, .24, kalin=.007); s.kabuk(z, lambda c: c[1] > 1.6 and 3.4 < abs(c[0]) < 4.05, .15); s.kabuk(z, lambda c: c[1] < -.6 and not kol(c), .1); s.kabuk(z, lambda c: -4.3 < c[1] < -3.3 and not kol(c), .22); s.kabuk(z, lambda c: c[1] < -7.0, .12, 'body'); s.kabuk(z, el_, .06, 'body'); baslik('sovalye', B, T)
     elif cag == 4:
-        s.kabuk(K, gov(alt=.5, kolu=4.1), .18, fonk=lambda p: .28 * max(0, math.sin((abs(p[0]) - 1.7) * 2.6)) if 1.7 < abs(p[0]) < 2.9 and p[1] > 1.6 else 0, kiris=.09); s.kabuk(mat('cloth', '#d8b25a'), lambda c: govde(c, alt=.5, kolu=.13) and c[2] > 0 and c[1] < 5.4, .25); s.kabuk(mat('cloth', '#4a3a30'), lambda c: pantolon(c, alt=-4.2), .16, fonk=lambda p: .5 * max(0, math.sin((p[1] + 3.9) / 4.6 * math.pi)), kiris=.12); s.kabuk(mat('cloth', '#e2dac6'), lambda c: c[1] < -3.6 and not kol(c), .05); s.kabuk(LE('#3a2417'), lambda c: c[1] < -4.6, .14, 'body', kiris=.06); s.kabuk(LE('#3a2417'), lambda c: govde(c, alt=.6, kolu=1.8) and c[1] < 1.0, .3); yaka(s, B); baslik('tuylu', B, T); [None for _ in [0]]; tuy_h(B, (.0, -.1, .06), (-.6, -.5, .7), .3, '#ece6d8'); s.sac('#3b2a20', sakalli, 2500, .3, tara=(0, -1, .5), carp=False, agirlik=.4, adim=4, kalin=.0016); bandolier(s, LE('#5a3a22'))
+        s.kabuk(K, gov(alt=.5, kolu=4.1), .18, fonk=lambda p: .28 * max(0, math.sin((abs(p[0]) - 1.7) * 2.6)) if 1.7 < abs(p[0]) < 2.9 and p[1] > 1.6 else 0, kiris=.09); s.kabuk(mat('cloth', '#d8b25a'), lambda c: govde(c, alt=.5, kolu=.13) and c[2] > 0 and c[1] < 5.4, .25); s.kabuk(mat('cloth', '#4a3a30'), lambda c: pantolon(c, alt=-4.2), .16, fonk=lambda p: .5 * max(0, math.sin((p[1] + 3.9) / 4.6 * math.pi)), kiris=.12); s.kabuk(mat('cloth', '#e2dac6'), lambda c: c[1] < -3.6 and not kol(c), .05); s.kabuk(LE('#3a2417'), lambda c: c[1] < -4.6, .14, 'body', kiris=.06); s.kabuk(LE('#3a2417'), lambda c: govde(c, alt=.6, kolu=1.8) and c[1] < 1.0, .3); yaka(s, B); baslik('tuylu', B, T); [None for _ in [0]]; IMP[0] in (None, 'britanya') and tuy_h(B, (.0, -.1, .06), (-.6, -.5, .7), .3, '#ece6d8'); s.sac('#3b2a20', sakalli, 2500, .3, tara=(0, -1, .5), carp=False, agirlik=.4, adim=4, kalin=.0016); bandolier(s, LE('#5a3a22'))
     elif cag == 5:
         s.kabuk(K, gov(alt=.4, kolu=4.1, boyun=6.1), .15, kiris=.06); s.kabuk(K, lambda c: et(-2.5)(c) and c[2] < .95, .16, 'helper-skirt', kiris=.1); s.kabuk(mat('cloth', '#c9c3b2'), lambda c: pantolon(c), .1, kiris=.07); s.kabuk(LE('#17130f'), lambda c: c[1] < -4.9, .13, 'body'); w = mat('cloth', '#e8e4d8'); carpraz(s, w); s.kabuk(w, lambda c: govde(c, alt=.85, kolu=1.8) and c[1] < 1.2, .26); [ball(GD(), *(s.dunya(s.v_yuzey((q * .42, y, 1.6)))), .011, 2) for y in (2.0, 2.6, 3.2, 3.8, 4.4, 5.0) for q in (-1, 1)]; s.kabuk(GD(), lambda c: c[1] > 4.3 and 1.35 < abs(c[0]) < 2.05, .3); obox(LE('#4a3020'), tuple(Vector(s.sirt()) + Vector((-.09, 0, .02))), (.14, .3, .3), (0, 0, 0), .02); baslik('sako', B, T)
     elif cag == 6:
@@ -91,7 +121,7 @@ def tut(s, sd, d, ek=(0, 0, 0), up=(0, 0, 1)): return yon(Vector(s.el(sd)) + Vec
 
 
 def insan(cag, T, k, poz=None, **kw):
-    s = Insan(kas=.72 if cag < 7 else .66, irk=((1, 0, 0), (.4, 0, .6), (1, 0, 0), (1, 0, 0), (.7, .3, 0), (1, 0, 0), (.6, .4, 0), (0, 1, 0), (.5, 0, .5), (1, 0, 0))[cag]); p = dict(ADIM[k]); p.update(poz or {}); s.poz(**p); giydir(s, cag, T); return s
+    s = Insan(kas=.72 if cag < 7 else .66, irk=((1, 0, 0), (.4, 0, .6), (1, 0, 0), (1, 0, 0), (.7, .3, 0), (1, 0, 0), (.6, .4, 0), (0, 1, 0), (.5, 0, .5), (1, 0, 0))[cag] if IMP[0] not in ('mogol', 'cing') else (.1, .9, 0)); p = dict(ADIM[k]); p.update(poz or {}); s.poz(**p); giydir(s, cag, T); return s
 
 
 NISAN = lambda k: dict(el_r=(.30, .13, 1.36), el_l=(.60, .02, 1.40), don=-28, egim=5, bas=(8, 4)) if k == 0 else dict(el_r=(.20, .20, 1.08), el_l=(.38, -.10, 1.24), don=-14, egim=6)
@@ -100,6 +130,12 @@ def silah_yonu(s, k): a, b = Vector(s.el('R')), Vector(s.el('L')); return (b - a
 
 # ------------------------------------------------------------ birlikler
 def piyade(c, T, k):
+    if k == 3 and c in (0, 1, 2, 3, 9):
+        s = insan(c, T, 3, dict(el_r=(.66, .16, 1.3 if c != 0 else 1.15), el_l=(.1, -.34, 1.15), egim=20, don=22)); yn = {0: (.9, -.1, -.25), 1: (1, 0, -.02), 2: (1, 0, .05), 3: (.95, -.1, -.3), 9: (.95, -.1, -.3)}[c]
+        with tut(s, 'R', yn): (sopa() if c == 0 else mizrak(2.3, 1.0) if c == 1 else kilic(.52) if c == 2 else kilic(*((.8, 'egri') if IMP[0] in ('osmanli', 'mogol') else (.85, 'uzun'))) if c == 3 else plazma())
+        if c in (1, 2, 3):
+            with tut(s, 'L', (.5, 1, 0), (0, -.05, 0)): kalkan('yuvarlak' if c == 1 or IMP[0] in DOGU else 'scutum' if c == 2 else 'heater', T)
+        return
     sal = {0: (.1, 0, 0), 1: (0, 0, 0), 2: (.06, 0, -.03)}[k]; w = lambda x, y, z: (x + sal[0], y, z + sal[2])
     if c == 0: s = insan(c, T, k, dict(el_r=w(.26, .32, 1.32), el_l=(.32, -.24, 1.08), egim=9)); 
     elif c in (1,): s = insan(c, T, k, dict(el_r=w(.18, .3, 1.12), el_l=(.34, -.2, 1.14), egim=5))
@@ -114,10 +150,10 @@ def piyade(c, T, k):
         with tut(s, 'L', (1, .35, 0), (.07, 0, 0)): kalkan('yuvarlak', T)
     elif c == 2:
         with tut(s, 'R', (1, 0, .3)): kilic(.52)
-        with tut(s, 'L', (1, .3, 0), (.1, -.02, -.05)): kalkan('scutum', T)
+        with tut(s, 'L', (1, .3, 0), (.1, -.02, -.05)): kalkan('yuvarlak' if IMP[0] in DOGU else 'scutum', T)
     elif c == 3:
-        with tut(s, 'R', (.55, .05, 1)): kilic(.85, 'uzun')
-        with tut(s, 'L', (1, .35, 0), (.08, 0, 0)): kalkan('heater', T)
+        with tut(s, 'R', (.55, .05, 1)): kilic(*((.8, 'egri') if IMP[0] in ('osmanli', 'mogol') else (.85, 'uzun')))
+        with tut(s, 'L', (1, .35, 0), (.08, 0, 0)): kalkan('yuvarlak' if IMP[0] in DOGU else 'heater', T)
     elif c == 9:
         with tut(s, 'R', (.6, .1, 1)): plazma()
     else:
@@ -127,12 +163,18 @@ def piyade(c, T, k):
 
 
 def menzilli(c, T, k):
+    if k == 3 and c in (0, 2, 4):
+        s = insan(c, T, 3, dict(el_r=(.56, .2, 1.56), el_l=(-.1, -.36, 1.1), egim=18, don=25)); a = Vector(s.el('R'))
+        if c == 0: tube(LE('#4a2f1c'), tuple(a), tuple(a + Vector((.42, 0, -.1))), .008)
+        if c == 2:
+            with yon(Vector(s.sirt()) + Vector((-.12, .05, .1)), (-.25, .15, 1)): [(tube(wd('#7a5636'), (-.4, q, 0), (.55, q, 0), .011), tube(IR(), (.55, q, 0), (.72, q, 0), .016, .001)) for q in (-.04, .04)]
+        return
     if c == 0:
         s = insan(c, T, k, dict(el_r=(-.12, .3, 1.86), el_l=(.42, -.2, 1.2), egim=4)); a = Vector(s.el('R')); b = a + Vector((.42, .12, .34)) if k != 1 else a + Vector((-.45, .1, .22)); [tube(LE('#4a2f1c'), tuple(a + Vector((0, q, 0))), tuple(b + Vector((0, q * 2, 0))), .007) for q in (-.01, .01)]; ball(LE('#6a452a'), *b, .055, 3, (1, .7, .8)); rock(mat('rock', '#8d8880', moss=0.0), *b, .05)
         obox(LE('#6a452a'), tuple(Vector(s.dunya(s.P['upperleg01.L'])) + Vector((.0, -.14, .0))), (.18, .1, .2), (0, 0, 0), .04)
-    elif c == 1:
+    elif c == 1 or (c == 3 and IMP[0] in ('osmanli', 'mogol', 'britanya')):
         s = insan(c, T, k, dict(el_l=(.62, -.04, 1.42), el_r=(.12 if k == 0 else .3, .16, 1.42), don=-40, bas=(6, 0), dirsek_r=(-1, .5, .1))); a, b = Vector(s.el('R')), Vector(s.el('L'))
-        with yon(b, b - a): yay(1.15, max(.05, (b - a).length - .3))
+        with yon(b, b - a): yay(1.5 if IMP[0] == 'britanya' and c == 3 else 1.15, max(.05, (b - a).length - .3))
         sadak(s)
     elif c == 2:
         s = insan(c, T, k, dict(el_r=(-.2, .34, 1.62), el_l=(.5, -.16, 1.5), don=25, egim=-4) if k == 0 else dict(el_r=(.16, .3, 1.2), el_l=(.3, -.24, 1.0)))
@@ -193,16 +235,16 @@ def hizli(c, T, k):
         with tut(s, 'R', (1, 0, -.02)): mizrak(2.4, 1.0)
         a = s.el('L'); [tube(LE('#2e1c12'), tuple(a), (2.45, y, 1.55), .009) for y in (-.42, .42)]
     elif c <= 5:
-        r = {2: '#9c6a42', 3: '#d9d4ca', 4: '#4f3222', 5: '#2f2723'}[c]; at(r, {3: '#b9b2a4', 2: '#241812'}.get(c, '#100c0a'), k, T, True, zirh=c == 3); h = 1.60
-        if c == 2: s = binici(c, T, h, dict(el_r=(.32, .4, h + .82 if k != 2 else h + .7), el_l=(.36, -.1, h + .12), egim=10))
+        r = {2: '#9c6a42', 3: '#d9d4ca', 4: '#4f3222', 5: '#2f2723'}[c]; at(r, {3: '#b9b2a4', 2: '#241812'}.get(c, '#100c0a'), k, T, True, zirh=c == 3 and IMP[0] not in DOGU); h = 1.60
+        if c == 2: s = binici(c, T, h, dict(el_r=(.32, .4, h + .82 if k != 2 else h + .7) if k != 3 else (.5, .46, h + .25), el_l=(.36, -.1, h + .12), egim=10 if k != 3 else 24))
         elif c == 3: s = binici(c, T, h, dict(el_r=(.12, .34, h + .22), el_l=(.3, -.2, h + .22), egim=12))
         elif c == 4: s = binici(c, T, h, dict(el_r=(.58, .2, h + .56), el_l=(.34, -.08, h + .12), egim=6))
         else: s = binici(c, T, h, dict(el_r=(.28, .16, h + .5), el_l=(.56, .02, h + .54), egim=8, don=-22))
         if c == 2:
-            with tut(s, 'R', (.75, 0, .7)): kilic(.72, 'egri')
+            with tut(s, 'R', (.75, 0, .7) if k != 3 else (.9, .3, -.3)): kilic(.72, 'egri')
         elif c == 3:
             with tut(s, 'R', (1, -.03, .03)): mizrak(3.3, .95, ST(), .22, .04); lathe_x(ST(), .1, .13)
-            with tut(s, 'L', (1, -.5, 0), (.05, -.06, 0)): kalkan('heater', T)
+            with tut(s, 'L', (1, -.5, 0), (.05, -.06, 0)): kalkan('yuvarlak' if IMP[0] in DOGU else 'heater', T)
         elif c == 4:
             with tut(s, 'R', (1, 0, .02), (.0, 0, .02)): obox(wd('#5b3820'), (-.02, 0, -.03), (.13, .03, .045), (0, 45, 0), .01); tube(IR(), (.0, 0, .02), (.34, 0, .02), .014, .012); obox(wd('#5b3820'), (.12, 0, .002), (.22, .028, .025), (0, 0, 0), .006); torus(BZ(), (.33, 0, .02), .015, .004, (0, math.pi / 2), 14, 6)
         else:
@@ -313,7 +355,7 @@ def lastik_d(x, y, r, d):
 
 ALAN = dict(piyade=(74, 60, 34), menzilli=(74, 60, 34), hizli=(112, 74, 56), agir=(150, 92, 72))  # genişlik, yükseklik, köken x (1x)
 YUKSEK = {('agir', 0): 116, ('agir', 3): 116}  # mızrak ve mancınık kolu için
-TK = dict(m='#2f63b5', k='#a92c22')
+TK = dict(osmanli='#b3262b', britanya='#24427f', mogol='#1f7f9a', cing='#d9a520', rus='#2c6f45', ispanyol='#c4571f')
 
 
 def kamera(w, h, ox, oy, acik=26, dik=13):
@@ -321,13 +363,13 @@ def kamera(w, h, ox, oy, acik=26, dik=13):
 
 
 def cek(cls, c, tk, k, yol, olcek, ornek):
-    reset(7 + c); globals()[cls](c, TK[tk], k); flush(); w, h, ox = ALAN[cls]; h = YUKSEK.get((cls, c), h); light(amb=.95, sun=4.4); setup(w, h, ornek, olcek); kamera(w, h, ox, h - 10); shoot(yol)
+    IMP[0] = tk; reset(7 + c); globals()[cls](c, TK[tk], k); flush(); w, h, ox = ALAN[cls]; h = YUKSEK.get((cls, c), h); light(amb=.95, sun=4.4); setup(w, h, ornek, olcek); kamera(w, h, ox, h - 10); shoot(yol)
 
 
 if __name__ == '__main__':
     import sys, os, time
     out, *isler = sys.argv[1:]
     for i in isler:
-        cls, c, tk, k = i.split(':'); t = time.time(); f = os.path.join(out, f'{cls}{c}{tk}{k}.png')
+        cls, c, tk, k = i.split(':'); t = time.time(); f = os.path.join(out, f'{tk}-{cls}{c}{k}.png')
         try: cek(cls, int(c), tk, int(k), f, float(os.environ.get('OLCEK', 4)), int(os.environ.get('ORNEK', 14))); print(i, round(time.time() - t, 1), flush=True)
         except Exception: import traceback; print('HATA', i); traceback.print_exc()

@@ -1,6 +1,7 @@
 // Saf oyun kuralları: durum + eylem + zaman -> yeni durum. Ağ ve veritabanı bilmez.
-import { AGES, BUILDINGS, CLASSES, TECH_SLOTS, COMMANDERS, MANAGERS, unitName } from './data.js';
+import { AGES, BUILDINGS, CLASSES, TECH_SLOTS, COMMANDERS, MANAGERS, unitName, techName } from './data.js';
 import { fight, rng } from './battle.js';
+import { EMPIRES, empBonus, empireFor, buildingNameOf } from './imparatorluk.js';
 import { BASLANGIC, BOLGELER, TURLER, ORTA, DUNYA, bolgeNo, bolgeYeri, komsular, kurulur } from './harita.js';
 
 export class RuleError extends Error {}
@@ -13,7 +14,14 @@ export const STAGES = AGES.length * 5;
 export const NEWBIE_SHIELD = 72 * HOUR;
 export const DEFEAT_SHIELD = 6 * HOUR;
 const PRODUCES = { gida: 'gida', malzeme: 'malzeme', altin: 'altin', arastirma: 'bilgi' };
-const BASE_RATE = { gida: 600, malzeme: 600, altin: 400, bilgi: 260 };
+/**
+ * Sayı ölçeği. Bütün miktarlar (üretim, maliyet, depo, ödül) aynı bölenle küçülür: 1. seviyede 10, ortada 100,
+ * 30. seviyede 1000. Böylece ilk çağda sayılar kesirleşmez, son çağda milyonlara çıkmaz; oranlar değişmez.
+ */
+const KUCUL = 1.172, KUCUL_CAG = KUCUL ** 3;
+const BASE_RATE = { gida: 60, malzeme: 60, altin: 40, bilgi: 26 };
+/** İnşaat, araştırma ve eğitim süreleri çarpanı. */
+const SURE = 1.25;
 const WORKERS = new Set(['gida', 'malzeme', 'altin', 'arastirma', 'kisla']);
 export const ASSIGNABLE = new Set(['gida', 'malzeme', 'altin', 'arastirma', 'kisla', 'merkez']);
 const TECH_RES = { gida: 'tarim', malzeme: 'uretim', altin: 'ticaret', bilgi: 'bilim' };
@@ -25,7 +33,7 @@ export const owns = (s, b) => BASLANGIC.has(b) || s.toprak.includes(b);
 /** Şimdi sınır komşusu olan, yerleşilebilir bölgeler. */
 export const openLand = s => [...new Set([...BASLANGIC, ...s.toprak].flatMap(komsular))].filter(b => BOLGELER[b] && !owns(s, b));
 export const landLimit = s => LAND_PER_AGE * (s.age + 1);
-export const landCost = s => { const v = nice(300 * 1.3 ** (0.75 * s.toprak.length)); return { malzeme: v, altin: v }; };
+export const landCost = s => { const v = nice(30 * (1.3 ** 0.75 / KUCUL_CAG ** 0.25) ** s.toprak.length * (1 - empBonus(s, 'toprak'))); return { malzeme: v, altin: v }; };
 /** Neden toprak açılamaz? Açılabiliyorsa null. */
 export const landBlock = s => s.toprak.length < landLimit(s) ? null : s.age < MAX_AGE ? 'Bu çağın toprak sınırına ulaştın; çağ atla.' : 'Açılabilecek bütün toprağı açtın.';
 /** Bölgelerin üretime katkısı: { gida: 0.04, ... } */
@@ -34,24 +42,30 @@ export function landBonus(s) {
   for (const b of s.toprak) out[TURLER[BOLGELER[b]].res] += LAND_BONUS;
   return out;
 }
-/** Eski kare haritadaki şehirleri dünya haritasına taşır. */
+/** Eski kayıtları günceller: kare haritadaki şehirleri taşır, kaynakları yeni ölçeğe çevirir. */
 export function migrate(s) {
-  if (s.toprak) return s;
-  s.toprak = [];
-  const all = s.buildings; s.buildings = [];
-  for (const b of [...all].sort((p, q) => BUILDINGS[q.type].size - BUILDINGS[p.type].size)) {
-    b.x += 57; b.y += 57;
-    if (!fits(s, b.type, b.x, b.y)) { const y = freeSpot(s, b.type, b.x, b.y); if (y) [b.x, b.y] = y; }
-    s.buildings.push(b);
+  if (!s.toprak) {
+    s.toprak = [];
+    const all = s.buildings; s.buildings = [];
+    for (const b of [...all].sort((p, q) => BUILDINGS[q.type].size - BUILDINGS[p.type].size)) {
+      b.x += 57; b.y += 57;
+      if (!fits(s, b.type, b.x, b.y)) { const y = freeSpot(s, b.type, b.x, b.y); if (y) [b.x, b.y] = y; }
+      s.buildings.push(b);
+    }
+    s.buildings.sort((p, q) => p.id - q.id);
   }
-  s.buildings.sort((p, q) => p.id - q.id);
+  if ((s.v ?? 1) < 3) {
+    const k = 10 * KUCUL_CAG ** (s.age + 0.5);
+    for (const r in s.res) s.res[r] /= k;
+    s.imp ??= null; s.surlar ??= {}; s.v = 3;
+  }
   return s;
 }
 /** Yeni bina, kurulduğu çağın ilk seviyesinden başlar. */
 export const startLevel = s => s.age * 3 + 1;
 export const maxLevel = age => (age + 1) * 3;
 export const eraOf = level => Math.min(MAX_AGE, Math.floor((Math.max(1, level) - 1) / 3));
-export const buildingName = b => BUILDINGS[b.type].names[eraOf(b.level)];
+export const buildingName = (b, imp) => buildingNameOf(b.type, eraOf(b.level), imp);
 export function limit(type, age) {
   switch (type) {
     case 'ev': return 3 + age;
@@ -65,14 +79,14 @@ export function limit(type, age) {
 
 export function newState(now, hiz = 1) {
   return {
-    v: 2, hiz, t: now, age: 0, nextId: 4,
-    res: { gida: 400, malzeme: 400, altin: 200, bilgi: 120 },
+    v: 3, imp: null, hiz, t: now, age: 0, nextId: 4,
+    res: { gida: 40, malzeme: 40, altin: 20, bilgi: 12 },
     buildings: [
       { id: 1, type: 'merkez', x: 62, y: 62, level: 1, up: null },
       { id: 2, type: 'ev', x: 59, y: 62, level: 1, up: null },
       { id: 3, type: 'gida', x: 62, y: 59, level: 1, up: null },
     ],
-    toprak: [], techs: [], research: null,
+    toprak: [], surlar: {}, techs: [], research: null,
     units: {}, train: [],
     commanders: [], defCommander: null, managers: [],
     stage: 0, wins: 0, shield: now + NEWBIE_SHIELD,
@@ -86,7 +100,7 @@ const byType = (s, type) => s.buildings.filter(b => b.type === type);
 export const centre = s => s.buildings.find(b => b.type === 'merkez');
 const scale = (cost, k) => Object.fromEntries(Object.entries(cost).map(([r, v]) => [r, nice(v * k)]));
 function nice(v) {
-  if (v < 100) return Math.round(v);
+  if (v < 100) return Math.max(1, Math.round(v));
   const p = 10 ** (Math.floor(Math.log10(v)) - 1);
   return Math.round(v / p) * p;
 }
@@ -99,20 +113,20 @@ function bonusAt(s, b) {
 }
 const bonusSum = (s, type) => byType(s, type).reduce((t, b) => t + bonusAt(s, b), 0);
 
-export const buildingRate = (type, level) => level ? BASE_RATE[PRODUCES[type]] * 1.3 ** (level - 1) : 0;
+export const buildingRate = (type, level) => level ? BASE_RATE[PRODUCES[type]] * (1.3 / KUCUL) ** (level - 1) : 0;
 /** Saatlik üretim. */
 export function rates(s) {
-  const c = 60 * 1.3 ** (centre(s).level - 1);
+  const c = 6 * (1.3 / KUCUL) ** (centre(s).level - 1);
   const out = { gida: c, malzeme: c, altin: c, bilgi: c / 3 };
   for (const b of s.buildings) {
     const r = PRODUCES[b.type];
     if (r) out[r] += buildingRate(b.type, b.level) * (1 + bonusAt(s, b));
   }
   const land = landBonus(s);
-  for (const r in out) out[r] *= (1 + land[r]) * (1 + 0.1 * techCount(s, TECH_RES[r])) * s.hiz;
+  for (const r in out) out[r] *= (1 + land[r] + empBonus(s, r)) * (1 + 0.1 * techCount(s, TECH_RES[r])) * s.hiz;
   return out;
 }
-export const storeOf = level => level ? 1500 * 1.42 ** (level - 1) : 0;
+export const storeOf = level => level ? 150 * (1.42 / KUCUL) ** (level - 1) : 0;
 export const capacity = s => nice(storeOf(centre(s).level) + byType(s, 'depo').reduce((t, b) => t + storeOf(b.level), 0));
 export const housing = (type, level) => !level ? 0 : type === 'ev' ? 12 + 6 * (level - 1) : type === 'merkez' ? 10 + 5 * level : 0;
 export const workers = (type, level) => WORKERS.has(type) ? 4 + level : 0;
@@ -124,42 +138,86 @@ export function population(s) {
   }
   for (const k in s.units) army += s.units[k] * CLASSES[parseUnit(k).cls].pop;
   for (const q of s.train) army += q.left * CLASSES[parseUnit(q.unit).cls].pop;
+  max = Math.round(max * (1 + empBonus(s, 'nufus')));
   return { max, work, army, free: max - work - army };
 }
 export const crews = s => 2 + (s.age >= 4) + (s.age >= 7);
-export const upgradeCost = (type, level) => scale(BUILDINGS[type].cost, 1.42 ** level);
+export const upgradeCost = (type, level) => scale(BUILDINGS[type].cost, 0.1 * (1.42 / KUCUL) ** level);
 export const upgradeTime = (s, type, level) =>
-  Math.round(BUILDINGS[type].time * 1000 * 1.36 ** level / (1 + bonusSum(s, 'merkez')) / s.hiz);
+  Math.round(SURE * BUILDINGS[type].time * 1000 * 1.36 ** level / (1 + bonusSum(s, 'merkez') + empBonus(s, 'insaat')) / s.hiz);
 export const techCost = (slot, age) => {
-  const k = TECH_SLOTS[slot].cost * 2.75 ** age;
-  return { bilgi: nice(50 * k), altin: nice(40 * k) };
+  const k = TECH_SLOTS[slot].cost * (2.75 / KUCUL_CAG) ** age;
+  return { bilgi: nice(5 * k), altin: nice(4 * k) };
 };
 export const techTime = (s, slot, age) =>
-  Math.round(25e3 * TECH_SLOTS[slot].cost * 1.95 ** age / (1 + bonusSum(s, 'arastirma')) / s.hiz);
+  Math.round(SURE * 25e3 * TECH_SLOTS[slot].cost * 1.95 ** age / (1 + bonusSum(s, 'arastirma') + empBonus(s, 'arastirma')) / s.hiz);
+/** Çağ atlamak için bu çağın seferlerinden kazanılması gereken. */
+export const SEFER_SARTI = 3;
+const enYuksek = (s, type) => s.buildings.reduce((m, b) => b.type === type ? Math.max(m, b.level) : m, 0);
+/** Sonraki çağın bedeli ve on şartı; son çağda null. */
 export function ageUp(s) {
   if (s.age >= MAX_AGE) return null;
-  const v = nice(1500 * 1.42 ** (3 * s.age + 2) * Math.min(1.4, 0.35 + 0.15 * s.age));
-  const keys = Object.keys(TECH_SLOTS).filter(k => TECH_SLOTS[k].key);
-  const missing = keys.filter(k => !hasTech(s, k, s.age));
-  const level = maxLevel(s.age);
-  return { cost: { gida: v, malzeme: v, altin: nice(v / 2) }, missing, keys, level,
-    ready: !missing.length && centre(s).level >= level };
+  const v = nice(1.25 * 150 * (1.42 / KUCUL) ** (3 * s.age + 2) * Math.min(1.4, 0.35 + 0.15 * s.age));
+  const level = maxLevel(s.age), sefer = s.age * 5 + SEFER_SARTI;
+  const sart = [
+    { tur: 'bina', bina: 'merkez', n: level, ok: centre(s).level >= level },
+    ...Object.keys(TECH_SLOTS).map(slot => ({ tur: 'tek', slot, ok: hasTech(s, slot, s.age) })),
+    ...['arastirma', 'kisla'].map(bina => ({ tur: 'bina', bina, n: level - 1, ok: enYuksek(s, bina) >= level - 1 })),
+    { tur: 'sefer', n: SEFER_SARTI, var: Math.max(0, Math.min(SEFER_SARTI, s.stage - s.age * 5)), ok: s.stage >= sefer },
+  ];
+  return { cost: { gida: v, malzeme: v, altin: nice(v / 2) }, sart, level, missing: sart.filter(x => x.tur === 'tek' && !x.ok).map(x => x.slot), ready: sart.every(x => x.ok) };
 }
+
+// ---- Binaların birbirine ve araştırmaya bağlılığı
+const TEK_SARTI = { gida: 'tarim', malzeme: 'uretim', altin: 'ticaret', kisla: 'silah', savunma: 'zirh', komuta: 'bilim' };
+const TEK_SARTI_ILK = { altin: 'uretim', savunma: 'silah', komuta: 'ticaret' };
+/** Binanın yeni çağ sürümünü açan teknoloji: { slot, age } ya da null. */
+export function techFor(type, level) { const age = eraOf(level), slot = (age ? TEK_SARTI : TEK_SARTI_ILK)[type]; return slot ? { slot, age } : null; }
+// [bağlı olunan bina, kaç seviye gerisinde olabilir]
+const BAGLI = { merkez: [['ev', 1], ['malzeme', 1]], altin: [['gida', 2]], depo: [['malzeme', 2]], kisla: [['ev', 1]], savunma: [['kisla', 2]], komuta: [['kisla', 1], ['arastirma', 2]] };
+/** `type` binasını `to` seviyesine çıkarmanın şartları: [{ tur, ok, ... }] */
+export function gerekler(s, type, to) {
+  const out = [], t = techFor(type, to);
+  if (type !== 'merkez' && to > 1) out.push({ tur: 'bina', bina: 'merkez', n: to - 1 });
+  for (const [bina, geri] of BAGLI[type] ?? []) out.push({ tur: 'bina', bina, n: Math.max(1, to - geri) });
+  for (const g of out) g.ok = enYuksek(s, g.bina) >= g.n;
+  if (t) out.push({ tur: 'tek', ...t, ok: hasTech(s, t.slot, t.age) });
+  return out;
+}
+export const gerekMetni = (s, g) => g.tur === 'tek' ? `Önce ${techName(g.slot, g.age)} araştırılmalı.` : `Önce ${buildingNameOf(g.bina, eraOf(g.n), s.imp)} ${g.n}. seviye olmalı.`;
+const gerekBlock = (s, type, to) => { const g = gerekler(s, type, to).find(g => !g.ok); return g ? gerekMetni(s, g) : null; };
+/** Neden kurulamaz? Yer ve kaynak dışında engel yoksa null. */
+export function buildBlock(s, type) {
+  const to = startLevel(s);
+  if (byType(s, type).length >= limit(type, s.age)) return 'Bu çağda bu binadan daha fazla kuramazsın.';
+  return gerekBlock(s, type, to)
+    ?? (busyCrews(s) >= crews(s) ? 'Bütün inşaat ekipleri meşgul.' : workers(type, to) > population(s).free ? 'Boş nüfus yok; önce ev kur.' : null);
+}
+
+// ---- Çit, sur ve kapı: karo karo döşenir, çağla birlikte yenilenir
+export const SURLAR = { cit: { ad: 'Çit', guc: 0.1 }, sur: { ad: 'Sur', guc: 1 }, kapi: { ad: 'Kapı', guc: 1 } };
+export const surLimit = s => 60 + 20 * s.age;
+export const surCost = (tip, age) => ({ malzeme: Math.max(1, Math.round((tip === 'cit' ? 1 : tip === 'sur' ? 3 : 8) * 1.45 ** age)) });
+export const surBlock = (s, tip) => tip !== 'cit' && !hasTech(s, 'uretim', 0) ? `Önce ${techName('uretim', 0)} araştırılmalı.` : null;
+/** Surların savunmaya katkısı: birliklerin dayanıklılığı en çok +%25. */
+export const surBonus = s => Math.min(0.25, Object.values(s.surlar).reduce((t, k) => t + SURLAR[k].guc, 0) * 0.004);
+export const surKonur = (s, x, y) => Number.isInteger(x) && Number.isInteger(y) && kurulur(x, y) && owns(s, bolgeNo(x, y))
+  && !s.buildings.some(b => { const n = BUILDINGS[b.type].size; return x >= b.x && x < b.x + n && y >= b.y && y < b.y + n; });
 
 export const unitKey = (cls, age) => `${cls}:${age}`;
 export const parseUnit = key => { const [cls, age] = key.split(':'); return { cls, age: +age }; };
-export const unitCost = (cls, age) => scale(CLASSES[cls].cost, 2.1 ** age);
+export const unitCost = (cls, age) => scale(CLASSES[cls].cost, 0.1 * (2.1 / KUCUL_CAG) ** age);
 export const unitTime = (s, cls, age) => {
   const levels = byType(s, 'kisla').reduce((t, b) => t + (b.level ? 0.9 + 0.1 * b.level : 0), 0) || 1;
-  return Math.round(CLASSES[cls].time * 1000 * 1.75 ** age / levels / (1 + bonusSum(s, 'kisla')) / s.hiz);
+  return Math.round(SURE * CLASSES[cls].time * 1000 * 1.75 ** age / levels / (1 + bonusSum(s, 'kisla') + empBonus(s, 'egitim')) / s.hiz);
 };
 export const baseStats = (cls, age) => ({ atk: CLASSES[cls].atk * 1.45 ** age, hp: CLASSES[cls].hp * 1.45 ** age });
 export const unitUnlocked = (s, cls, age) => age <= s.age && (!CLASSES[cls].tech || hasTech(s, CLASSES[cls].tech, age));
 
-export const hireCost = i => ({ altin: nice(120 * 2.5 ** i), gida: nice(150 * 2.5 ** i) });
+export const hireCost = i => ({ altin: nice(12 * (2.5 / KUCUL_CAG) ** i), gida: nice(15 * (2.5 / KUCUL_CAG) ** i) });
 export const managerUpCost = (m) => {
   const i = MANAGERS.findIndex(x => x.id === m.id);
-  return { altin: nice(100 * 2.3 ** i * 1.7 ** m.level) };
+  return { altin: nice(10 * (2.3 / KUCUL_CAG) ** i * 1.7 ** m.level) };
 };
 export const xpNeed = level => 50 * level;
 export const commanderBonus = level => ({ all: 0.02 * level, cls: 0.08 + 0.02 * level });
@@ -173,8 +231,8 @@ export function stacksOf(s, army, cmd) {
     const { cls, age } = parseUnit(key), st = baseStats(cls, age);
     const k = 1 + bonus.all + (def?.cls === cls ? bonus.cls : 0) + 0.01 * hall;
     return { key, cls, age, n,
-      atk: st.atk * (k + 0.05 * techCount(s, 'silah')),
-      hp: st.hp * (k + 0.05 * techCount(s, 'zirh')) };
+      atk: st.atk * (k + 0.05 * techCount(s, 'silah') + empBonus(s, 'atk:' + cls)),
+      hp: st.hp * (k + 0.05 * techCount(s, 'zirh') + empBonus(s, 'hp:' + cls)) };
   });
 }
 export const stackPower = stacks => Math.round(stacks.reduce((t, x) => t + x.n * Math.sqrt(x.atk * x.hp), 0) / 2);
@@ -225,6 +283,7 @@ export function fits(s, type, x, y, ignore) {
   const n = BUILDINGS[type].size;
   if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!kurulur(x + i, y + j) || !owns(s, bolgeNo(x + i, y + j))) return false;
+  for (const k in s.surlar) { const [u, v] = k.split(',').map(Number); if (u >= x && u < x + n && v >= y && v < y + n) return false; }
   return s.buildings.every(b => {
     const m = BUILDINGS[b.type].size;
     return b.id === ignore || x + n <= b.x || b.x + m <= x || y + n <= b.y || b.y + m <= y;
@@ -248,19 +307,36 @@ const find = (s, id) => s.buildings.find(b => b.id === id) ?? fail('Bina bulunam
 export function upgradeBlock(s, b) {
   if (b.up) return 'Bu binada çalışma sürüyor.';
   if (b.level >= maxLevel(s.age)) return s.age < MAX_AGE ? 'Daha ileri seviye için çağ atla.' : 'En yüksek seviyede.';
+  const g = gerekBlock(s, b.type, b.level + 1);
+  if (g) return g;
   if (busyCrews(s) >= crews(s)) return 'Bütün inşaat ekipleri meşgul.';
   if (workers(b.type, b.level + 1) - workers(b.type, b.level) > population(s).free) return 'Boş nüfus yok; ev kur veya yükselt.';
   return null;
 }
 
 const ACTIONS = {
+  empire(s, { id }) {
+    need(own(EMPIRES, id), 'Böyle bir imparatorluk yok.');
+    need(!s.imp, 'İmparatorluğunu zaten seçtin.');
+    s.imp = id;
+  },
+  /** tip: cit, sur, kapi veya sil; yer: [[x, y], ...] */
+  wall(s, { tip, yer }) {
+    need(Array.isArray(yer) && yer.length > 0 && yer.length <= 80 && yer.every(p => Array.isArray(p) && p.length === 2), 'Yer seç.');
+    if (tip === 'sil') { for (const [x, y] of yer) delete s.surlar[`${x},${y}`]; return; }
+    need(own(SURLAR, tip), 'Böyle bir duvar yok.');
+    const block = surBlock(s, tip);
+    need(!block, block);
+    const yeni = [...new Set(yer.map(([x, y]) => { need(surKonur(s, x, y), 'Duvar buraya kurulamaz.'); return `${x},${y}`; }))].filter(k => s.surlar[k] !== tip);
+    need(Object.keys(s.surlar).length + yeni.filter(k => !s.surlar[k]).length <= surLimit(s), `Bu çağda en çok ${surLimit(s)} parça duvar kurabilirsin.`);
+    pay(s, { malzeme: surCost(tip, s.age).malzeme * yeni.length });
+    for (const k of yeni) s.surlar[k] = tip;
+  },
   build(s, { type, x, y }, now) {
     need(own(BUILDINGS, type), 'Böyle bir bina yok.');
-    need(byType(s, type).length < limit(type, s.age), 'Bu çağda bu binadan daha fazla kuramazsın.');
-    need(busyCrews(s) < crews(s), 'Bütün inşaat ekipleri meşgul.');
+    const block = buildBlock(s, type), to = startLevel(s);
+    need(!block, block);
     need(fits(s, type, x, y), 'Bina buraya sığmıyor.');
-    const to = startLevel(s);
-    need(workers(type, to) <= population(s).free, 'Boş nüfus yok; önce ev kur.');
     pay(s, upgradeCost(type, to - 1));
     s.buildings.push({ id: s.nextId++, type, x, y, level: 0, up: { to, start: now, end: now + upgradeTime(s, type, to - 1) } });
   },
@@ -305,8 +381,8 @@ const ACTIONS = {
   ageUp(s) {
     const a = ageUp(s);
     need(a, 'Son çağdasın.');
-    need(!a.missing.length, 'Önce kilit teknolojileri araştır.');
-    need(a.ready, `Merkezi ${a.level}. seviyeye yükselt.`);
+    need(!a.missing.length, 'Önce bu çağın altı teknolojisini de araştır.');
+    need(a.ready, `Şartlar tamam değil: ${a.sart.filter(x => x.ok).length}/${a.sart.length}.`);
     pay(s, a.cost);
     s.age++;
   },
@@ -386,7 +462,7 @@ export function stageInfo(stage) {
     const { cls } = parseUnit(key), st = baseStats(cls, age);
     return { key, cls, age, n, atk: st.atk * k, hp: st.hp * k };
   });
-  const v = 260 * 2.2 ** age * (1 + i * 0.35);
+  const v = 26 * (2.2 / KUCUL_CAG) ** age * (1 + i * 0.35);
   return { stage, age, boss: i === 4, stacks, reward: { gida: nice(v), malzeme: nice(v), altin: nice(v * 0.6), bilgi: nice(v * 0.25) } };
 }
 
@@ -426,6 +502,8 @@ const gain = (s, loot) => {
   return got;
 };
 
+/** Seferde karşılaşılan imparatorluk. */
+export const campaignFoe = (stage, imp) => empireFor(stage * 2 + 1, imp);
 export function campaign(s, { army, commander }, now, seed) {
   advance(s, now);
   need(s.stage < STAGES, 'Bütün seferleri tamamladın.');
@@ -439,11 +517,11 @@ export function campaign(s, { army, commander }, now, seed) {
   giveXp(cmd, (res.win ? 30 : 10) * (1 + st.age * 0.5));
   let loot = {};
   if (res.win) {
-    const k = ab === 'yagma' ? 1.5 : 1;
+    const k = (ab === 'yagma' ? 1.5 : 1) + empBonus(s, 'yagma');
     loot = gain(s, Object.fromEntries(Object.entries(st.reward).map(([r, v]) => [r, v * k])));
     s.stage++;
   }
-  return { ...res, loot, commander: cmd?.id ?? null, defCommander: null };
+  return { ...res, loot, commander: cmd?.id ?? null, defCommander: null, imp: [s.imp, campaignFoe(st.stage, s.imp)], sur: null };
 }
 
 export function attackBlock(me, foe, now) {
@@ -459,7 +537,7 @@ export function attack(me, foe, { army, commander }, now, seed) {
   const dcmd = foe.commanders.find(c => c.id === foe.defCommander) ?? null;
   const ab = abilityOf(cmd), dab = abilityOf(dcmd);
   const res = fight({ stacks: stacksOf(me, a, cmd), ability: ab },
-    { stacks: [...stacksOf(foe, foe.units, dcmd), ...towers(foe)], ability: dab }, seed);
+    { stacks: [...stacksOf(foe, foe.units, dcmd).map(x => ({ ...x, hp: x.hp * (1 + surBonus(foe)) })), ...towers(foe)], ability: dab }, seed);
   applyLosses(me, res.a, (res.win ? 0.3 : 0.15) + (ab === 'sifa' ? 0.25 : 0));
   applyLosses(foe, res.d, 0.5 + (dab === 'sifa' ? 0.25 : 0));
   giveXp(cmd, (res.win ? 40 : 15) * (1 + foe.age * 0.5));
@@ -468,8 +546,8 @@ export function attack(me, foe, { army, commander }, now, seed) {
   let loot = {};
   if (res.win) {
     let carry = 0;
-    for (const x of res.a) carry += (x.start - x.lost) * CLASSES[x.cls].pop * 40 * 2.1 ** x.age;
-    if (ab === 'yagma') carry *= 1.5;
+    for (const x of res.a) carry += (x.start - x.lost) * CLASSES[x.cls].pop * 4 * (2.1 / KUCUL_CAG) ** x.age;
+    carry *= (ab === 'yagma' ? 1.5 : 1) + empBonus(me, 'yagma');
     const want = {}, pool = ['gida', 'malzeme', 'altin'];
     const avail = pool.map(r => foe.res[r] * 0.25), sum = avail.reduce((x, y) => x + y, 0);
     pool.forEach((r, i) => { want[r] = avail[i] * Math.min(1, carry / (sum || 1)); });
@@ -478,6 +556,6 @@ export function attack(me, foe, { army, commander }, now, seed) {
     me.wins++;
     foe.shield = Math.max(foe.shield, now + DEFEAT_SHIELD);
   } else foe.wins++;
-  return { ...res, loot, commander: cmd?.id ?? null, defCommander: dcmd?.id ?? null };
+  return { ...res, loot, commander: cmd?.id ?? null, defCommander: dcmd?.id ?? null, imp: [me.imp, foe.imp], sur: surBonus(foe) > 0.02 ? foe.age : null };
 }
 export { unitName };

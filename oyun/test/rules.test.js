@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BOLGELER, DUNYA, arazi, bolgeYeri } from '../shared/harita.js';
 import * as R from '../shared/rules.js';
 import { AGES, BUILDINGS, TECH_SLOTS, CLASSES, COMMANDERS, MANAGERS, unitName, unitWeapon, techName } from '../shared/data.js';
+import { EMPIRES } from '../shared/imparatorluk.js';
 import { fight } from '../shared/battle.js';
 
 const T0 = 1e12;
@@ -61,19 +62,77 @@ test('yoksul oyuncu inşa edemez', () => {
   assert.throws(() => act(s, 'build', { type: 'ev', x: 56, y: 58 }), /kaynağın/);
 });
 
-test('araştırma sırası ve çağ atlama şartları', () => {
+const HOURS = n => n * R.HOUR;
+const bitir = s => { R.advance(s, s.t + HOURS(1)); rich(s); };
+test('araştırma sırası ve çağ atlamanın on şartı', () => {
   const s = start();
-  act(s, 'build', { type: 'arastirma', x: 56, y: 58 }); R.advance(s, T0 + HOURS(1)); rich(s);
+  act(s, 'build', { type: 'arastirma', x: 56, y: 58 }); bitir(s);
+  act(s, 'build', { type: 'malzeme', x: 56, y: 62 }); bitir(s);
   assert.throws(() => act(s, 'research', { slot: 'bilim', age: 0 }), /önceki/);
-  for (const slot of ['tarim', 'uretim', 'ticaret', 'bilim']) { act(s, 'research', { slot, age: 0 }); R.advance(s, s.t + HOURS(1)); rich(s); }
-  assert.throws(() => act(s, 'ageUp'), /Merkezi/);
-  for (let i = 0; i < 2; i++) { act(s, 'upgrade', { id: 1 }); R.advance(s, s.t + HOURS(1)); rich(s); }
-  assert.throws(() => act(s, 'upgrade', { id: 1 }), /çağ atla/);
+  for (const slot of ['tarim', 'uretim', 'ticaret', 'bilim', 'silah', 'zirh']) { assert.throws(() => act(s, 'ageUp'), /altı teknolojisini/); act(s, 'research', { slot, age: 0 }); bitir(s); }
+  assert.equal(R.ageUp(s).sart.length, 10);
+  assert.throws(() => act(s, 'ageUp'), /6\/10/);
+  const yuk = tur => { act(s, 'upgrade', { id: s.buildings.find(b => b.type === tur).id }); bitir(s); };
+  yuk('merkez'); yuk('ev'); yuk('malzeme'); yuk('merkez');
+  assert.throws(() => yuk('merkez'), /çağ atla/);
+  act(s, 'build', { type: 'kisla', x: 60, y: 65 }); bitir(s); yuk('kisla'); yuk('arastirma');
+  s.stage = 2; assert.throws(() => act(s, 'ageUp'), /9\/10/); s.stage = 3;
   act(s, 'ageUp');
   assert.equal(s.age, 1);
   for (const b of s.buildings) assert.ok(R.fits(s, b.type, b.x, b.y, b.id));
 });
-const HOURS = h => h * R.HOUR;
+
+test('binalar başka binaların seviyesine ve araştırmaya bağlıdır', () => {
+  const s = start();
+  assert.throws(() => act(s, 'upgrade', { id: 1 }), /Ocağı|Kesim Yeri/);          // merkez, malzeme binası ister
+  assert.throws(() => act(s, 'build', { type: 'altin', x: 56, y: 58 }), /Taş Yontma/); // altın binası araştırma ister
+  assert.throws(() => act(s, 'build', { type: 'komuta', x: 56, y: 58 }), /Avcı Kampı/); // komuta, kışla ister
+  s.age = 1; for (const b of s.buildings) { b.level = 3; b.up = null; }
+  assert.throws(() => act(s, 'upgrade', { id: 3 }), /Sulama/);
+  s.techs.push('tarim1'); act(s, 'upgrade', { id: 3 });
+  // Hiçbir şart kendine dönüp kilitlenmez: her çağda seviye seviye bütün binalar çıkarılabilir.
+  const all = Object.keys(BUILDINGS), lv = Object.fromEntries(all.map(t => [t, 0])), q = R.newState(T0); q.age = 9;
+  for (const t of Object.keys(TECH_SLOTS)) for (let a = 0; a < 10; a++) q.techs.push(t + a);
+  for (let n = 0, moved = true; moved; n++) {
+    moved = false; q.buildings = all.filter(t => lv[t]).map((type, id) => ({ id, type, level: lv[type] }));
+    for (const t of all) if (lv[t] < 30 && R.gerekler(q, t, lv[t] + 1).every(g => g.ok)) { lv[t]++; moved = true; break; }
+  }
+  for (const t of all) assert.equal(lv[t], 30, t);
+});
+
+test('imparatorluk bir kez seçilir ve üstünlüğü altın çağda iki katına çıkar', () => {
+  const s = start(), altin = R.rates(s).altin;
+  assert.throws(() => act(s, 'empire', { id: 'toString' }), R.RuleError);
+  act(s, 'empire', { id: 'osmanli' });
+  assert.throws(() => act(s, 'empire', { id: 'rus' }), /zaten/);
+  assert.ok(Math.abs(R.rates(s).altin / altin - 1.08) < 1e-9);
+  s.age = 4; assert.ok(Math.abs(R.rates(s).altin / altin - 1.16) < 1e-9);
+  for (const [id, e] of Object.entries(EMPIRES)) {
+    assert.equal(e.donem.length, 10, id); assert.equal(e.komutan.length, 10, id);
+    for (const [t, m] of Object.entries(e.bina)) { assert.ok(BUILDINGS[t], id + t); for (const a in m) assert.ok(a >= 1 && a <= 6); }
+  }
+  for (let i = 0; i < 50; i++) assert.notEqual(R.campaignFoe(i, 'rus'), 'rus');
+});
+
+test('çit ve sur: kurulur, silinir, bina yerini kapatır, savunmayı güçlendirir', () => {
+  const s = start(), yer = [[56, 58], [57, 58], [58, 58]];
+  act(s, 'wall', { tip: 'cit', yer }); assert.equal(Object.keys(s.surlar).length, 3);
+  assert.throws(() => act(s, 'wall', { tip: 'sur', yer }), /Taş Yontma/);
+  assert.throws(() => act(s, 'build', { type: 'ev', x: 56, y: 58 }), /sığmıyor/);
+  for (const bad of [[[62, 62]], [[1, 1]], [[56.5, 58]], ['ab'], [], null, [['__proto__', 1]]]) assert.throws(() => act(s, 'wall', { tip: 'cit', yer: bad }), R.RuleError);
+  s.techs.push('uretim0'); const g = R.surBonus(s), once = s.res.malzeme;
+  act(s, 'wall', { tip: 'sur', yer: [...yer, yer[0]] }); assert.equal(once - s.res.malzeme, 3 * R.surCost('sur', 0).malzeme); assert.ok(R.surBonus(s) > g);
+  act(s, 'wall', { tip: 'sil', yer }); assert.deepEqual(s.surlar, {});
+  for (let i = 0; i < 500; i++) s.surlar[`${i},0`] = 'sur'; assert.equal(R.surBonus(s), 0.25);
+  assert.throws(() => act(s, 'wall', { tip: 'cit', yer }), /en çok/);
+});
+
+test('eski kaydın kaynakları yeni ölçeğe iner', () => {
+  const s = R.newState(T0); s.v = 2; delete s.imp; delete s.surlar; s.age = 4; s.res = { gida: 50000, malzeme: 50000, altin: 9000, bilgi: 800 };
+  R.migrate(s); R.migrate(s);
+  assert.equal(s.imp, null); assert.ok(s.res.gida > 400 && s.res.gida < 700, s.res.gida);
+  R.advance(s, T0 + 1e6);
+});
 
 test('yönetici atandığı binanın üretimini artırır, tek binada tek yönetici olur', () => {
   const s = start();
@@ -125,7 +184,7 @@ test('oyuncu saldırısı: koruma, yağma dengesi ve yenilgi koruması', () => {
 });
 
 test('ileri çağda kurulan bina o çağın ilk seviyesinden başlar', () => {
-  const s = start(); s.age = 4;
+  const s = start(); s.age = 4; for (const b of s.buildings) b.level = 12;
   act(s, 'build', { type: 'ev', x: 56, y: 58 }); R.advance(s, T0 + HOURS(24));
   assert.equal(s.buildings.at(-1).level, 13);
   assert.equal(R.buildingName(s.buildings.at(-1)), 'Kâgir Konak');
