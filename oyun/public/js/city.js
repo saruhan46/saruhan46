@@ -193,12 +193,12 @@ export class City {
   }
   /** Akşam ve gece: sahneye renk çarpar, binaların çevresine sıcak ışık bırakır. */
   gunes(c, s, ox, oy, z) {
-    const I = gunIsigi(); if (!I) return; c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = I[0]; c.fillRect(-ox / z, -oy / z, this.W / z, this.H / z); c.globalCompositeOperation = 'lighter';
-    for (const b of s.buildings) { if (!b.level) continue; const n = BUILDINGS[b.type].size, [x, y] = iso(b.x + n * 0.62, b.y + n * 0.62), R = n * 42, q = c.createRadialGradient(x, y - 10, 0, x, y - 10, R), renk = s.age < 7 ? '255,178,92' : '120,190,255'; q.addColorStop(0, `rgba(${renk},${0.42 * I[1]})`); q.addColorStop(1, `rgba(${renk},0)`); c.fillStyle = q; c.fillRect(x - R, y - 10 - R, R * 2, R * 2); } c.restore();
+    const I = gunIsigi(); if (!I) return; c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = I[0]; c.fillRect(-ox / z, -oy / z, this.W / z, this.H / z); c.globalCompositeOperation = 'color-dodge';
+    for (const b of s.buildings) { if (!b.level) continue; const n = BUILDINGS[b.type].size, [x, y] = iso(b.x + n * 0.62, b.y + n * 0.62), R = n * 30, q = c.createRadialGradient(x, y - 10, 0, x, y - 10, R), renk = s.age < 7 ? '255,168,84' : '96,170,255'; q.addColorStop(0, `rgba(${renk},${0.62 * I[1]})`); q.addColorStop(1, `rgba(${renk},0)`); c.fillStyle = q; c.fillRect(x - R, y - 10 - R, R * 2, R * 2); } c.restore();
   }
   clouds(c, s, T, z, ox, oy) {
     if (s.age > 7) return; c.save(); c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    for (let n = 0; n < 4; n++) { const b = img(`doku/bulut${n % 3}`), v = (0.9 + 0.7 * hash(n, 4)) * z, w = 520 * v, h = w / 2, en = this.W + w, boy = this.H + h * 2; if (!ready(b)) continue; const x = (((hash(n, 3) * en + T * 7 * z + ox) % en) + en) % en - w, y = (((hash(n, 5) * boy + oy) % boy) + boy) % boy - h * 1.5; c.globalAlpha = s.age === 7 ? 0.08 : 0.26; c.drawImage(b, x, y, w, h); } c.restore();
+    for (let n = 0; n < 4; n++) { const b = img(`doku/bulut${n % 3}`), v = (0.9 + 0.7 * hash(n, 4)) * z, w = 520 * v, h = w / 2, en = this.W + w, boy = this.H + h * 2; if (!ready(b)) continue; const x = (((hash(n, 3) * en + T * 7 * z + ox) % en) + en) % en - w, y = (((hash(n, 5) * boy + oy) % boy) + boy) % boy - h * 1.5; c.globalAlpha = (s.age === 7 ? 0.08 : 0.26) * (gunIsigi()?.[1] > 0.5 ? 0.35 : 1); c.drawImage(b, x, y, w, h); } c.restore();
   }
   /** Açılmamış toprakların karanlığı; yeni bölge açılınca eskisi yavaşça silinir. */
   dark(c, s, sis, t, ox, oy, z) {
