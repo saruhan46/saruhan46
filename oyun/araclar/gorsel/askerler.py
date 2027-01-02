@@ -10,22 +10,35 @@ ADIM[3] = dict(ayak_r=(-.34, .13, .03), ayakr_e=30, ayak_l=(.4, -.1, 0), kok=(.1
 IMP = [None]
 DOGU = {'osmanli', 'mogol', 'cing', 'rus'}
 BASLIK = {
- 'osmanli': dict(tunc='sivri', galea='sivri', sovalye='sivri', tuylu='kecebork', sako='fes'),
- 'britanya': dict(galea='tunc', sako='ayi', modern='brodie'),
+ 'osmanli': dict(tunc='sivri', galea='sivri', sovalye='sivri', tuylu='kecebork', sako='fes', modern='bordo'),
+ 'britanya': dict(galea='tunc', tuylu='tudor', sako='ayi', modern='brodie'),
  'mogol': dict(tunc='kurk', galea='kurk', sovalye='sivri', tuylu='kurk', sako='kurk'),
  'cing': dict(tunc='hasir', galea='sivri', sovalye='sivri', tuylu='sancak', sako='sancak'),
  'rus': dict(tunc='kalpak', galea='sisak', sovalye='sisak', tuylu='kalpak', modern='usanka'),
- 'ispanyol': dict(tuylu='morion'),
+ 'ispanyol': dict(tuylu='morion', modern='bere'),
 }
+# 5. çağ alayları: ceket, pantolon, çapraz kayış, etek boyu
+SINIF = ['']
+ALAY = {
+ 'osmanli': ('#26365f', '#2b3c66', '#2a1c14', -2.0), 'britanya': ('#b3202a', '#2b3038', '#ece8dc', -2.5), 'mogol': ('#1f6f86', '#4a3426', '#c9682a', -4.4),
+ 'cing': ('#2b4a78', '#26334a', '#d9a520', -3.4), 'rus': ('#2a5a3c', '#e4e0d2', '#ece8dc', -2.5), 'ispanyol': ('#ece6d6', '#ece6d6', '#c4571f', -2.9),
+}
+# 6. çağın kamuflajı
+KAMU = {'osmanli': '#6e6a46', 'britanya': '#8d7d5a', 'mogol': '#7f7048', 'cing': '#4c6a4e', 'rus': '#4a5638', 'ispanyol': '#6f6238'}
 baslik_0 = baslik
-def baslik(tur, h, renk, m=None): return baslik_0(BASLIK.get(IMP[0], {}).get(tur, tur), h, renk, m)
+def baslik(tur, h, renk, m=None):
+    if IMP[0] == 'britanya' and SINIF[0] == 'menzilli' and tur == 'sako': return baslik_0('sako', h, renk, m)
+    return baslik_0(BASLIK.get(IMP[0], {}).get(tur, tur), h, renk, m)
 
 
 def kaftanli(s, cag, T):
     """Doğu imparatorluklarının 2-4. çağ kılığı: uzun kaftan, kuşak, çizme, üstünde zırh ya da sırma."""
     a = IMP[0]; B = s.bas(); K = mat('cloth', T); et = lambda alt: (lambda c: c[1] > alt and not kol(c)); gov = lambda *q, **k: (lambda c: govde(c, *q, **k)); ic = mat('cloth', {'osmanli': '#e6dcc4', 'mogol': '#8a5a34', 'cing': '#2c3f6b', 'rus': '#8c2c24'}[a])
-    s.kabuk(mat('cloth', '#4a3a30'), lambda c: pantolon(c, alt=-4.2), .2, kiris=.1); s.kabuk(LE('#3a2417' if a != 'cing' else '#17130f'), lambda c: c[1] < -4.2, .16, 'body', kiris=.06)
-    s.kabuk(K, gov(alt=.3, kolu=4.0, boyun=6.1), .18, kiris=.08); s.kabuk(K, et(-4.1), .2, 'helper-skirt', kiris=.24); s.kabuk(ic, lambda c: et(-4.1)(c) and abs(c[0]) < .22 and c[2] > 0, .26, 'helper-skirt'); s.kabuk(ic, lambda c: c[1] > 1.6 and 3.55 < abs(c[0]) < 4.05, .26); s.kabuk(mat('cloth', {'osmanli': '#d8b25a', 'mogol': '#c9682a', 'cing': '#a32a20', 'rus': '#d9c27a'}[a]), lambda c: govde(c, alt=.5, kolu=1.8) and c[1] < 1.25, .32, kiris=.05)
+    yeni = a == 'osmanli' and cag == 4
+    if yeni: s.kabuk(mat('cloth', '#2f4f8f'), lambda c: pantolon(c, alt=-5.0), .2, fonk=lambda p: .42 * max(0, math.sin((p[1] + 5.0) / 5.4 * math.pi)), kiris=.16); s.kabuk(LE('#d09a2c'), lambda c: c[1] < -4.9, .18, 'body', kiris=.06)
+    else: s.kabuk(mat('cloth', '#4a3a30'), lambda c: pantolon(c, alt=-4.2), .2, kiris=.1); s.kabuk(LE({'cing': '#17130f', 'rus': '#8c2c24' if cag == 4 else '#3a2417'}.get(a, '#3a2417')), lambda c: c[1] < -4.2, .16, 'body', kiris=.06)
+    boy = -2.3 if yeni else -4.1
+    s.kabuk(K, gov(alt=.3, kolu=4.0, boyun=6.1), .18, kiris=.08); s.kabuk(K, et(boy), .2, 'helper-skirt', kiris=.24); s.kabuk(ic, lambda c: et(boy)(c) and abs(c[0]) < .22 and c[2] > 0, .26, 'helper-skirt'); s.kabuk(ic, lambda c: c[1] > 1.6 and 3.55 < abs(c[0]) < 4.05, .26); s.kabuk(mat('cloth', {'osmanli': '#d8b25a', 'mogol': '#c9682a', 'cing': '#a32a20', 'rus': '#d9c27a'}[a]), lambda c: govde(c, alt=.5, kolu=1.8) and c[1] < 1.25, .32, kiris=.05)
     if cag < 4:
         z = mat('mail', '#a9b0b6') if a in ('osmanli', 'rus') else LE('#5a3423'); s.kabuk(z, lambda c: govde(c, alt=1.2, kolu=1.6, boyun=5.8), .28, kalin=.008)
         for i in range(4): y = 1.5 + i * .85; s.kabuk(ST() if a != 'mogol' else BZ(), lambda c, y=y: govde(c, alt=y, kolu=1.3) and c[1] < y + .6 and c[2] > .1 and not kol(c), .36, kalin=.006)
@@ -54,11 +67,16 @@ def giydir(s, cag, T, sinif='piyade', h=None):
     elif cag == 3:
         ml = mat('mail', '#b5bcc2'); z = ST(); s.kabuk(ml, gov(alt=.3, kolu=4.0, boyun=6.2), .12); s.kabuk(ml, et(-3.0), .1, 'helper-skirt'); s.kabuk(K, gov(alt=.3, kolu=1.85), .22, kiris=.06); s.kabuk(K, et(-2.9), .22, 'helper-skirt', kiris=.22); s.kabuk(LE('#3a2417'), lambda c: govde(c, alt=.75, kolu=1.8) and c[1] < 1.15, .3); s.kabuk(z, lambda c: c[1] > 3.3 and 1.45 < abs(c[0]) < 2.5, .3, kalin=.007); s.kabuk(z, lambda c: c[1] > 1.6 and 2.85 < abs(c[0]) < 3.35, .24, kalin=.007); s.kabuk(z, lambda c: c[1] > 1.6 and 3.4 < abs(c[0]) < 4.05, .15); s.kabuk(z, lambda c: c[1] < -.6 and not kol(c), .1); s.kabuk(z, lambda c: -4.3 < c[1] < -3.3 and not kol(c), .22); s.kabuk(z, lambda c: c[1] < -7.0, .12, 'body'); s.kabuk(z, el_, .06, 'body'); baslik('sovalye', B, T)
     elif cag == 4:
+        if IMP[0] == 'britanya': K = mat('cloth', '#a8202a')  # Tudor muhafızının kırmızısı
         s.kabuk(K, gov(alt=.5, kolu=4.1), .18, fonk=lambda p: .28 * max(0, math.sin((abs(p[0]) - 1.7) * 2.6)) if 1.7 < abs(p[0]) < 2.9 and p[1] > 1.6 else 0, kiris=.09); s.kabuk(mat('cloth', '#d8b25a'), lambda c: govde(c, alt=.5, kolu=.13) and c[2] > 0 and c[1] < 5.4, .25); s.kabuk(mat('cloth', '#4a3a30'), lambda c: pantolon(c, alt=-4.2), .16, fonk=lambda p: .5 * max(0, math.sin((p[1] + 3.9) / 4.6 * math.pi)), kiris=.12); s.kabuk(mat('cloth', '#e2dac6'), lambda c: c[1] < -3.6 and not kol(c), .05); s.kabuk(LE('#3a2417'), lambda c: c[1] < -4.6, .14, 'body', kiris=.06); s.kabuk(LE('#3a2417'), lambda c: govde(c, alt=.6, kolu=1.8) and c[1] < 1.0, .3); yaka(s, B); baslik('tuylu', B, T); [None for _ in [0]]; IMP[0] in (None, 'britanya') and tuy_h(B, (.0, -.1, .06), (-.6, -.5, .7), .3, '#ece6d8'); s.sac('#3b2a20', sakalli, 2500, .3, tara=(0, -1, .5), carp=False, agirlik=.4, adim=4, kalin=.0016); bandolier(s, LE('#5a3a22'))
     elif cag == 5:
-        s.kabuk(K, gov(alt=.4, kolu=4.1, boyun=6.1), .15, kiris=.06); s.kabuk(K, lambda c: et(-2.5)(c) and c[2] < .95, .16, 'helper-skirt', kiris=.1); s.kabuk(mat('cloth', '#c9c3b2'), lambda c: pantolon(c), .1, kiris=.07); s.kabuk(LE('#17130f'), lambda c: c[1] < -4.9, .13, 'body'); w = mat('cloth', '#e8e4d8'); carpraz(s, w); s.kabuk(w, lambda c: govde(c, alt=.85, kolu=1.8) and c[1] < 1.2, .26); [ball(GD(), *(s.dunya(s.v_yuzey((q * .42, y, 1.6)))), .011, 2) for y in (2.0, 2.6, 3.2, 3.8, 4.4, 5.0) for q in (-1, 1)]; s.kabuk(GD(), lambda c: c[1] > 4.3 and 1.35 < abs(c[0]) < 2.05, .3); obox(LE('#4a3020'), tuple(Vector(s.sirt()) + Vector((-.09, 0, .02))), (.14, .3, .3), (0, 0, 0), .02); baslik('sako', B, T)
+        ck, pt, ky, boy = ALAY.get(IMP[0], (T, '#c9c3b2', '#e8e4d8', -2.5))
+        if IMP[0] == 'britanya' and SINIF[0] == 'menzilli': ck, pt, ky = '#2f5a3a', '#2b3038', '#17130f'
+        K = mat('cloth', ck); uzun = IMP[0] in ('mogol', 'cing')
+        s.kabuk(K, gov(alt=.4, kolu=4.1, boyun=6.1), .15, kiris=.06); s.kabuk(K, lambda c: et(boy)(c) and (uzun or c[2] < .95), .16, 'helper-skirt', kiris=.1); s.kabuk(mat('cloth', pt), lambda c: pantolon(c), .1, kiris=.07)
+        s.kabuk(mat('cloth', T if ck != T else '#e8e4d8'), lambda c: c[1] > 1.6 and 3.5 < abs(c[0]) < 4.05, .22); s.kabuk(LE('#17130f'), lambda c: c[1] < -4.9, .13, 'body'); w = mat('cloth', ky); (bandolier if uzun else carpraz)(s, w); s.kabuk(w, lambda c: govde(c, alt=.85, kolu=1.8) and c[1] < 1.2, .26); [ball(GD(), *(s.dunya(s.v_yuzey((q * .42, y, 1.6)))), .011, 2) for y in (2.0, 2.6, 3.2, 3.8, 4.4, 5.0) for q in (-1, 1)]; s.kabuk(GD(), lambda c: c[1] > 4.3 and 1.35 < abs(c[0]) < 2.05, .3); obox(LE('#4a3020'), tuple(Vector(s.sirt()) + Vector((-.09, 0, .02))), (.14, .3, .3), (0, 0, 0), .02); baslik('sako', B, T)
     elif cag == 6:
-        cm = mat('camo', '#5f6a42'); s.kabuk(cm, gov(alt=.3, kolu=4.1), .15, kiris=.12); s.kabuk(cm, lambda c: pantolon(c, alt=-6.6), .18, kiris=.16); s.kabuk(LE('#2e2419'), lambda c: c[1] < -6.2, .14, 'body'); v = mat('cloth', '#4a4d35'); s.kabuk(v, gov(alt=1.0, kolu=1.5), .32, kalin=.012); G = s.kemik('spine01'); 
+        cm = mat('camo', KAMU.get(IMP[0], '#5f6a42')); s.kabuk(cm, gov(alt=.3, kolu=4.1), .15, kiris=.12); s.kabuk(cm, lambda c: pantolon(c, alt=-6.6), .18, kiris=.16); s.kabuk(LE('#2e2419'), lambda c: c[1] < -6.2, .14, 'body'); v = mat('cloth', '#4a4d35'); s.kabuk(v, gov(alt=1.0, kolu=1.5), .32, kalin=.012); G = s.kemik('spine01'); 
         with cerceve(s.on()): [obox(v, (.03, y, z), (.045, .075, .1), (0, 0, 0), .01) for y in (-.12, -.04, .04, .12) for z in (-.17,)]; obox(v, (.02, .08, .02), (.03, .08, .08), (0, 0, 0), .01)
         obox(v, tuple(Vector(s.sirt()) + Vector((-.13, 0, 0))), (.2, .34, .44), (0, 0, 0), .05); s.kabuk(K, lambda c: c[1] > 1.6 and 2.45 < abs(c[0]) < 2.95, .24); s.kabuk(mat('cloth', '#33352a'), lambda c: -4.4 < c[1] < -3.3 and c[2] > .1, .3); s.kabuk(LE('#26221c'), el_, .05, 'body'); baslik('modern', B, T)
     elif cag == 7:
@@ -363,7 +381,7 @@ def kamera(w, h, ox, oy, acik=26, dik=13):
 
 
 def cek(cls, c, tk, k, yol, olcek, ornek):
-    IMP[0] = tk; reset(7 + c); globals()[cls](c, TK[tk], k); flush(); w, h, ox = ALAN[cls]; h = YUKSEK.get((cls, c), h); light(amb=.95, sun=4.4); setup(w, h, ornek, olcek); kamera(w, h, ox, h - 10); shoot(yol)
+    IMP[0] = tk; SINIF[0] = cls; reset(7 + c); globals()[cls](c, TK[tk], k); flush(); w, h, ox = ALAN[cls]; h = YUKSEK.get((cls, c), h); light(amb=.95, sun=4.4); setup(w, h, ornek, olcek); kamera(w, h, ox, h - 10); shoot(yol)
 
 
 if __name__ == '__main__':

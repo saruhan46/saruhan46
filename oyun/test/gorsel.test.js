@@ -14,7 +14,7 @@ test('her çağın bina, birlik ve arazi görseli var', () => {
       for (const t of Object.keys(BUILDINGS)) { const k = a ? `${i}-${t}${a}` : t + a; var_(`bina/${k}.webp`); olcu(GORSEL.bina, k); }
       for (const c of Object.keys(CLASSES)) { if (c === 'kule') continue; const k = `${i}-${c}${a}`; var_(`birlik/${k}.webp`); var_(`birlik/${k}-on.webp`); olcu(GORSEL.birlik, k); assert.ok(GORSEL.birlik[k][4] >= 3, `${k} kare sayısı`); }
     }
-    for (const p of ['sd', 'sx', 'sy', 'cd', 'cx', 'cy', 'kx', 'ky']) { var_(`sur/${p}${a}.webp`); olcu(GORSEL.sur, p + a); }
+    for (const p of ['sd', 'sx', 'sy', 'cd', 'cx', 'cy', 'kx', 'ky', 'kopx', 'kopy']) { var_(`sur/${p}${a}.webp`); olcu(GORSEL.sur, p + a); }
     for (const d of ['agac0', 'agac1', 'agac2', 'kaya0', 'kaya1']) { const k = d.slice(0, 4) + a + d[4]; var_(`doga/${k}.webp`); olcu(GORSEL.doga, k); }
     var_(`doga/koylu${a}.webp`); olcu(GORSEL.doga, `koylu${a}`); var_(`doga/savas${a}.webp`);
     var_(`doku/yol${a}.webp`);
@@ -25,7 +25,7 @@ test('dünya haritasının bütün parçaları var', () => {
   for (const k of ['dunya/su', 'doku/su2', 'doku/zemin2']) var_(`${k}.webp`);
 });
 test('şantiye, simge ve bulut görselleri var', () => {
-  for (const n of [1, 2, 3]) for (const k of ['temel0', 'temel1', 'temel2', 'iskele1', 'iskele2']) { var_(`doga/${k}${n}.webp`); olcu(GORSEL.doga, k + n); }
+  AGES.forEach((_, a) => { for (const n of [1, 2, 3]) for (const t of ['temel', 'iskele']) { const k = t + a + n; var_(`doga/${k}.webp`); olcu(GORSEL.doga, k); } });
   for (const k of ['gida', 'malzeme', 'altin', 'bilgi', 'nufus', 'doku/bulut0', 'doku/bulut1', 'doku/bulut2']) var_(`${k}.webp`);
   var_('ikon192.png'); var_('ikon512.png');
 });

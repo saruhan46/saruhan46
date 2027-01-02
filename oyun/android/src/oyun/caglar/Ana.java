@@ -1,6 +1,9 @@
 package oyun.caglar;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -14,7 +17,10 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Oyunu APK içindeki dosyalardan açan tam ekran pencere. İnternet izni yoktur. */
+/**
+ * Oyunun tam ekran penceresi. Çevrimdışı sürüm APK içindeki dosyaları açar, internet izni yoktur.
+ * Çevrimiçi sürüm (yap.sh, SUNUCU=https://...) oyunu sunucudan açar; Google girişi ve ödeme telefonun tarayıcısında yapılır.
+ */
 public class Ana extends Activity {
     private static final String KOK = "https://caglar.oyun/";
     private static final Map<String, String> TUR = new HashMap<>();
@@ -23,10 +29,14 @@ public class Ana extends Activity {
         TUR.put("png", "image/png"); TUR.put("woff2", "font/woff2"); TUR.put("webmanifest", "application/manifest+json"); TUR.put("mp3", "audio/mpeg");
     }
     private WebView web;
+    /** Sunucu adresi, sonu / ile biter; çevrimdışı sürümde boştur. */
+    private String sunucu = "";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        int no = getResources().getIdentifier("sunucu", "string", getPackageName());
+        if (no != 0) sunucu = getString(no);
         web = new WebView(this);
         web.setBackgroundColor(0xFF23272C);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -37,12 +47,29 @@ public class Ana extends Activity {
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
         web.setWebViewClient(new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return dosya(r.getUrl().getHost(), r.getUrl().getPath()); }
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(KOK); }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return sunucu.isEmpty() ? dosya(r.getUrl().getHost(), r.getUrl().getPath()) : null; }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (u.startsWith(sunucu.isEmpty() ? KOK : sunucu)) return false;
+                if (!sunucu.isEmpty() && r.isForMainFrame() && "https".equals(r.getUrl().getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException e) { /* tarayıcı yok */ }
+                return true;
+            }
+            @Override public void onPageFinished(WebView v, String u) { if (!sunucu.isEmpty()) v.evaluateJavascript("window.UYGULAMA = true", null); }
         });
         setContentView(web);
-        web.loadUrl(KOK);
+        if (!giris(getIntent())) web.loadUrl(sunucu.isEmpty() ? KOK : sunucu);
     }
+
+    /** Tarayıcıdaki Google girişinden dönüş: caglar://giris?kod=... Kod tek kullanımlıktır ve yalnızca girişi başlatan pencerede geçer. */
+    private boolean giris(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (sunucu.isEmpty() || u == null || !"caglar".equals(u.getScheme()) || !"giris".equals(u.getHost())) return false;
+        String kod = u.getQueryParameter("kod");
+        if (kod == null) return false;
+        web.loadUrl(sunucu + "api/google/kod?kod=" + Uri.encode(kod));
+        return true;
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); giris(i); }
 
     private WebResourceResponse dosya(String host, String yol) {
         if ("caglar.oyun".equals(host) && yol != null && !yol.contains("..")) {

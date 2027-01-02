@@ -72,3 +72,51 @@ test('dosya sunumu dışarı sızdırmaz', async () => {
     assert.equal((await fetch(base + p)).status, 404, p);
   assert.equal((await fetch(base + '/shared/data.js')).status, 200);
 });
+
+test('Google ile kayıt: yalnızca başlatan tarayıcı tamamlar, ad bir kez seçilir', async () => {
+  let nonce, aud = 'oyun-id', govde;
+  const istek = async (url, o) => { govde = o.body; return { ok: true, json: async () => ({ id_token: 'x.' + Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud, exp: Date.now() / 1000 + 60, nonce, sub: 'g-1' })).toString('base64url') + '.x' }) }; };
+  const a = createApp({ google: { id: 'oyun-id', sir: 's', adres: 'http://oyun.test', istek } }); await new Promise(r => a.server.listen(0, r)); const kok = `http://127.0.0.1:${a.server.address().port}`;
+  const al = (p, c = '', body) => fetch(kok + p, { redirect: 'manual', method: body ? 'POST' : 'GET', headers: { cookie: c, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), cer = r => r.headers.get('set-cookie')?.split(';')[0];
+  const basla = async uygulama => { const r = await al('/api/google/basla', '', { uygulama }), u = new URL((await r.json()).url); nonce = u.searchParams.get('nonce'); return { c: cer(r), st: u.searchParams.get('state') }; };
+  try {
+    assert.deepEqual(await (await al('/api/ayar')).json(), { google: true, odeme: false, deneme: false });
+    let b = await basla(); assert.match((await al(`/api/google/donus?state=${b.st}&code=1`, 'gbag=baskasi')).headers.get('location'), /olmadi/);
+    b = await basla(); aud = 'baska'; assert.match((await al(`/api/google/donus?state=${b.st}&code=1`, b.c)).headers.get('location'), /olmadi/); aud = 'oyun-id';
+    b = await basla(); let r = await al(`/api/google/donus?state=${b.st}&code=1`, b.c); assert.equal(r.headers.get('location'), '/'); const ot = cer(r);
+    assert.equal(govde.get('client_secret'), 's'); assert.ok(govde.get('code_verifier'));
+    assert.match((await al(`/api/google/donus?state=${b.st}&code=1`, b.c)).headers.get('location'), /olmadi/, 'aynı durum ikinci kez kullanılamaz');
+    let v = await (await al('/api/durum', ot)).json(); assert.equal(v.me.adsiz, true);
+    assert.equal((await al('/api/giris', '', { name: v.me.name, password: 'yokyokyok' })).status, 401, 'parolasız hesaba parolayla girilmez');
+    v = await (await al('/api/ad', ot, { name: 'Gökçe' })).json(); assert.equal(v.me.name, 'Gökçe'); assert.equal(v.me.adsiz, false);
+    assert.equal((await al('/api/ad', ot, { name: 'Başka' })).status, 400);
+    b = await basla(true); r = await al(`/api/google/donus?state=${b.st}&code=1`); const kod = new URL(r.headers.get('location')).searchParams.get('kod'); assert.ok(kod);
+    r = await al(`/api/google/kod?kod=${kod}`, b.c); assert.equal((await (await al('/api/durum', cer(r))).json()).me.name, 'Gökçe');
+    b = await basla(true); r = await al(`/api/google/donus?state=${b.st}&code=1`); assert.match((await al(`/api/google/kod?kod=${new URL(r.headers.get('location')).searchParams.get('kod')}`)).headers.get('location'), /olmadi/, 'kodu çalan giremez');
+  } finally { a.server.closeAllConnections(); a.server.close(); }
+  const c = client(); assert.equal((await c('/api/google/basla', {})).status, 503);
+});
+
+test('elmas yalnızca imzalı ödeme bildirimiyle ve bir kez verilir; eylemle üretilemez', async () => {
+  const { createHmac } = await import('node:crypto');
+  const a = createApp({ odeme: { sayfa: 'https://odeme.test/al', anahtar: 'gizli' } }); await new Promise(r => a.server.listen(0, r)); const kok = `http://127.0.0.1:${a.server.address().port}`; let c = '';
+  const al = (p, body, ek = {}) => fetch(kok + p, { method: body ? 'POST' : 'GET', headers: { cookie: c, 'content-type': 'application/json', ...ek }, body: typeof body === 'string' ? body : body && JSON.stringify(body) });
+  try {
+    const r = await al('/api/kayit', { name: 'alıcı', password: 'parola123' }); c = r.headers.get('set-cookie').split(';')[0]; const { me, state } = await r.json();
+    const url = new URL((await (await al('/api/satinal', { paket: 'e100' })).json()).url); assert.equal(url.searchParams.get('oyuncu'), String(me.id)); assert.equal((await al('/api/satinal', { paket: 'x' })).status, 400);
+    const g = JSON.stringify({ islem: 'islem-1', oyuncu: me.id, paket: 'e100' }), imza = createHmac('sha256', 'gizli').update(g).digest('hex');
+    assert.equal((await al('/api/odeme/bildirim', g)).status, 401); assert.equal((await al('/api/odeme/bildirim', g, { 'x-imza': imza.replace(/./, k => k === '0' ? '1' : '0') })).status, 401);
+    for (let i = 0; i < 3; i++) assert.equal((await al('/api/odeme/bildirim', g, { 'x-imza': imza })).status, 200);
+    assert.equal((await (await al('/api/durum')).json()).state.elmas, state.elmas + 100);
+    assert.equal((await al('/api/eylem', { type: 'testCag', data: {} })).status, 400); assert.equal((await al('/api/eylem', { type: 'hediye', data: {} })).status, 400);
+  } finally { a.server.closeAllConnections(); a.server.close(); }
+});
+
+test('geliştirici denemesi yalnızca sunucu açarsa geçerlidir', async () => {
+  const a = createApp({ deneme: true }); await new Promise(r => a.server.listen(0, r)); const kok = `http://127.0.0.1:${a.server.address().port}`; let c = '';
+  const al = async (p, body) => { const r = await fetch(kok + p, { method: body ? 'POST' : 'GET', headers: { cookie: c, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); c ||= r.headers.get('set-cookie')?.split(';')[0]; return { status: r.status, body: await r.json() }; };
+  try { assert.equal((await al('/api/kayit', { name: 'deneyen', password: 'parola123' })).body.state.test, true); assert.equal((await al('/api/eylem', { type: 'testCag', data: {} })).body.state.age, 1); }
+  finally { a.server.closeAllConnections(); a.server.close(); }
+  const n = client(), id = (await n('/api/kayit', { name: 'normal', password: 'parola123' })).body.me.id; edit(id, s => { s.test = true; });
+  assert.equal((await n('/api/durum')).body.state.test, undefined);
+});

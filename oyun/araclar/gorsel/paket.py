@@ -1,5 +1,5 @@
 """Çekilen PNG'leri kırpar, WebP'ye çevirir, public/js/gorsel.js çizelgesini yazar.
-Kullanım: python paket.py <png kökü>   (kök içinde: bina portre doga doku ve imparatorluklara özel ibina ibirlik iportre isur)"""
+Kullanım: python paket.py <png kökü>   (kök içinde: bina portre doga doku ve imparatorluklara özel ibina ibirlik iportre isur; insaat.py çıktısı ins)"""
 import os, sys, json, glob
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -29,7 +29,7 @@ def dizi(yollar, hedef, olcek, ox, oy, son=None, q=84):
 
 C = dict(bina={}, birlik={}, doga={}, sur={}); J = lambda *a: os.path.join(KOK, *a)
 def bina(f):
-    ad = os.path.basename(f)[:-4]; i = '-' in ad; t = ad.split('-')[-1][:-1]; n = 3 if t == 'merkez' else 1 if t == 'savunma' else 2; C['bina'][ad] = dizi([f], f'{IMG}/bina/{ad}.webp', 2, n * 32 + (45 if i else 35), UST[n] + 30 * i, q=86)
+    ad = os.path.basename(f)[:-4]; t = ad.split('-')[-1][:-1]; i = '-' in ad or t in ('kisla', 'arastirma', 'sosyal'); n = 3 if t in ('merkez', 'kisla', 'arastirma') else 1 if t == 'savunma' else 2; C['bina'][ad] = dizi([f], f'{IMG}/bina/{ad}.webp', 2, n * 32 + (45 if i else 35), UST[n] + 30 * i, q=86)
 
 
 def birlik(a):
@@ -49,8 +49,8 @@ for c in range(10):
     for v in range(2): C['doga'][f'kaya{c}{v}'] = dizi([J('doga', f'kaya{c}{v}.png')], f'{IMG}/doga/kaya{c}{v}.webp', 3, 28, 26, 2)
     C['doga'][f'koylu{c}'] = dizi([J('doga', f'koylu{c}{d}{y}{k}.png') for d in (0, 1) for y in (0, 1) for k in (1, 2)], f'{IMG}/doga/koylu{c}.webp', 5, 15, 25, 4)
     g, d = {5: (.85, 1.05), 7: (.62, .85), 8: (.85, .62), 9: (.62, .85)}.get(c, (1, .95)); m = Image.open(J('doga', f'savas{c}.png')).convert('RGB').point(lambda v: round(255 * (v / 255) ** g)); ImageEnhance.Color(m).enhance(d).save(f'{IMG}/doga/savas{c}.webp', quality=80, method=4)
-for n in (1, 2, 3):
-    for a in ('temel0', 'temel1', 'temel2', 'iskele1', 'iskele2'): C['doga'][a + str(n)] = dizi([J('doga', f'{a[:-1]}{n}{a[-1]}.png')], f'{IMG}/doga/{a}{n}.webp', 2, n * 32 + 35, 34 * n)
+def santiye(a): C['doga'][a] = dizi([J('ins', f'{a}.png')], f'{IMG}/doga/{a}.webp', 2, int(a[-1]) * 32 + 45, 34 * int(a[-1]) + 60)
+with ThreadPoolExecutor(4) as h: list(h.map(santiye, [f'{a}{c}{n}' for a in ('temel', 'iskele') for c in range(10) for n in (1, 2, 3)])); list(h.map(sur, [J('ins', f'kop{k}{c}.png') for k in 'xy' for c in range(10)]))
 for a in ('altin', 'malzeme', 'gida', 'bilgi', 'nufus'):
     m = Image.open(J('doga', f'simge{a}.png')).convert('RGBA'); m = m.crop(kutu([m], 1)); s = max(m.size); t = Image.new('RGBA', (s, s)); t.paste(m, ((s - m.width) // 2, (s - m.height) // 2)); t.resize((96, 96), Image.LANCZOS).save(f'{IMG}/{a}.webp', quality=88, method=4)
 for f in [J('doku', k + '.png') for k in ('su2', 'zemin2', 'bulut0', 'bulut1', 'bulut2', *(f'yol{i}' for i in range(10)))]:

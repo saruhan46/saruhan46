@@ -6,10 +6,11 @@ import { EMPIRES, EMP_IDS, buildingNameOf, unitNameOf, commanderNameOf, donemOf 
 import { ayar, ayarla } from './ayar.js';
 import { cal, muzik, ortam } from './ses.js';
 import { dilKur, c as cev } from './ceviri.js';
-import { panels, AGES, esc, icon, num, dur, advice, armyOf, commanderOf, techURL, splitTech, SUR_TIP } from './ui.js';
+import { panels, AGES, esc, icon, num, dur, advice, armyOf, commanderOf, techURL, splitTech, testKipi, SUR_TIP } from './ui.js';
 import { playBattle as savas } from './battle.js';
 
 const app = document.getElementById('app'), $ = (q, el = document) => el.querySelector(q);
+let ayarlar = { google: false, odeme: false, deneme: false };
 let G = null; // { s, me, unseen, offset, ui, city, world, reports, es, timer }
 const now = () => Date.now() + (G?.offset ?? 0);
 
@@ -26,13 +27,25 @@ function toast(text, bad) { cal(bad ? 'hata' : 'bildirim', { kuvvet: 0.5 }); con
 // ---- Giriş
 function showLogin(signup = false) {
   app.innerHTML = `<main id="login"><canvas aria-hidden="true"></canvas><form class="kapi"><h1>Çağlar</h1><p>Bir kabile ateşinden galaksiye uzanan şehrini kur.</p>
+    <div class="googlealan" hidden><button type="button" class="btn genis google"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285f4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-2 3.3-4.8 3.3-8.2Z"/><path fill="#34a853" d="M12 23c3 0 5.500-1 7.300-2.700l-3.600-2.800c-1 .7-2.200 1.100-3.700 1.100-2.900 0-5.300-1.900-6.200-4.500H2.200v2.800A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.800 14.100a6.600 6.600 0 0 1 0-4.200V7H2.200a11 11 0 0 0 0 9.900Z"/><path fill="#ea4335" d="M12 5.400c1.600 0 3.100.6 4.200 1.600l3.200-3.100A11 11 0 0 0 2.200 7l3.600 2.900C6.700 7.300 9.100 5.400 12 5.400Z"/></svg>Gmail hesabınla devam et</button><div class="veya"><span>ya da</span></div></div>
     <label for="ad">Oyuncu adı</label><input id="ad" name="name" autocomplete="username" required minlength="3" maxlength="16" autocapitalize="none">
     <label for="pw">Parola</label><input id="pw" name="password" type="password" required minlength="8" maxlength="200">
     <button class="btn genis"></button><button type="button" class="link"></button><p class="hata" role="alert"></p></form></main>`;
   const f = $('form'), stop = introScene($('#login canvas'));
   const mode = () => { $('.btn', f).textContent = signup ? 'Kabileni kur' : 'Giriş yap'; $('.link', f).textContent = signup ? 'Hesabım var, giriş yap' : 'Yeni oyuncuyum, kayıt ol'; $('#pw').autocomplete = signup ? 'new-password' : 'current-password'; $('.hata').textContent = ''; }; mode();
+  const gAc = () => { $('.googlealan', f).hidden = !ayarlar.google; }; gAc(); ayarAl().then(gAc);
+  $('.google', f).onclick = async () => { try { location.href = (await api('google/basla', { uygulama: !!window.UYGULAMA })).url; } catch (e) { $('.hata').textContent = e.message; } };
+  if (new URLSearchParams(location.search).get('giris') === 'olmadi') { $('.hata').textContent = 'Google ile giriş tamamlanamadı. Yeniden dene.'; history.replaceState(null, '', '/'); }
   $('.link', f).onclick = () => { signup = !signup; mode(); };
   f.onsubmit = async e => { e.preventDefault(); const b = $('.btn', f); b.disabled = true; try { const v = await api(signup ? 'kayit' : 'giris', Object.fromEntries(new FormData(f))); stop(); enter(v); } catch (err) { $('.hata').textContent = err.message; b.disabled = false; } };
+}
+const ayarAl = async () => { try { ayarlar = await api('ayar'); } catch { /* giriş parolayla sürer */ } };
+/** Google ile gelen yeni üye oyuncu adını bir kez seçer. */
+function adSor() {
+  const el = document.createElement('div'); el.className = 'secim adsor'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Oyuncu adını seç');
+  el.innerHTML = `<form class="kapi"><h1>Hoş geldin</h1><p>Öbür oyuncular seni bu adla görecek.</p><label for="yeniad">Oyuncu adı</label><input id="yeniad" name="name" required minlength="3" maxlength="16" autocomplete="nickname" autocapitalize="none"><button class="btn genis">Devam et</button><p class="hata" role="alert"></p></form>`;
+  document.body.append(el); $('input', el).focus();
+  $('form', el).onsubmit = async e => { e.preventDefault(); try { take(await api('ad', { name: $('input', el).value })); el.remove(); render(); if (!G.s.imp) secim(); } catch (err) { $('.hata', el).textContent = err.message; } };
 }
 function leave() { if (!G) return; clearInterval(G.timer); G.es?.close(); G.city.destroy(); G = null; muzik(null); ortam(null); showLogin(); }
 
@@ -42,13 +55,14 @@ function enter(v) {
   app.innerHTML = `<canvas id="city" aria-label="Şehir haritası"></canvas><header class="ust"></header><nav class="gezin plaka" aria-label="Oyun menüsü"></nav><div class="sira"></div><div id="yan"></div><div id="yer"></div>`;
   G = { offset: 0, ui: { panel: null, army: {}, train: {} }, html: {} }; take(v);
   G.city = new City($('#city'), { getState: () => G?.s, now, onSelect: b => { G.ui.sure = null; if (b) { G.ui.building = b.id; open('bina'); } else open(null); }, onLand: b => { G.ui.land = b; open('toprak'); if (innerWidth < 820) G.city.showLand(b); }, onGhost: renderGhost, onSur: renderGhost, onSurBitti: surDose });
-  G.city.fit(); if (!G.s.imp) secim(); else ortamSec();
+  G.city.fit(); ayarAl().then(render); if (G.me.adsiz) adSor(); else if (!G.s.imp) secim(); else ortamSec();
   theme(); render(); G.timer = setInterval(tick, 500);
   const es = G.es = new EventSource('/api/olaylar');
   es.addEventListener('saldiri', e => { const d = JSON.parse(e.data); cal('uyari'); toast(d.win ? `${d.attacker} şehrini yağmaladı!` : `${d.attacker} saldırdı, şehrin dayandı.`, d.win); refresh(); });
+  es.addEventListener('elmas', e => { cal('zafer'); toast(`${JSON.parse(e.data).n} elmas hesabına eklendi.`); refresh(); });
   es.addEventListener('dunya', () => { if (G?.ui.panel === 'dunya') loadWorld(); });
 }
-function take(v) { G.s = v.state; G.me = v.me; G.unseen = v.unseen; G.offset = v.now - Date.now(); }
+function take(v) { G.s = v.state; G.me = v.me; G.unseen = v.unseen; G.offset = v.now - Date.now(); testKipi(!!v.state.test); }
 function theme() { document.documentElement.style.setProperty('--cag', ERA[G.s.age].accent); }
 /** Çevre sesi çağa, müzik imparatorluğa göre. */
 function ortamSec() { if (!G?.s.imp) return; muzik(G.s.imp); ortam(G.s.age < 5 ? 'doga' : G.s.age < 8 ? 'kent' : 'uzay'); }
@@ -85,7 +99,8 @@ function put(el, key, html) { if (G.html[key] === html) return false; G.html[key
 function render() {
   if (!G) return; const { s, ui } = G, r = R.rates(s), cap = R.capacity(s), pop = R.population(s), phone = innerWidth < 820;
   put($('.ust'), 'top', `<button class="plaka cag" data-act="open" data-d="&quot;cag&quot;"><span class="no d">${s.age + 1}</span><span><b class="d">${AGES[s.age]}</b><small>${s.age < R.MAX_AGE ? (phone ? 'Çağ hedefleri' : donemOf(s.age, s.imp)) : 'Son çağ'}</small></span></button>
-    <div class="plaka kaynak">${Object.keys(RES).map(k => `<div class="kay" data-res="${k}" style="color:var(--${k})" title="${RES[k]}: kapasite ${num(cap)}">${icon(k)}<b class="num" style="color:var(--yazi)"></b><small class="num">+${num(r[k])}<span class="uz">/sa</span></small><i></i></div>`).join('')}<div class="kay" title="Boş nüfus / toplam">${icon('nufus')}<b class="num ${pop.free ? '' : 'kotu'}">${pop.free}</b><small class="num">/ ${pop.max}<span class="uz"> nüfus</span></small></div></div>
+    <div class="plaka kaynak">${Object.keys(RES).map(k => `<div class="kay" data-res="${k}" style="color:var(--${k})" title="${RES[k]}: kapasite ${num(cap)}">${icon(k)}<b class="num" style="color:var(--yazi)"></b><small class="num">+${num(r[k])}<span class="uz">/sa</span></small><i></i></div>`).join('')}<div class="kay" title="Boş nüfus / toplam">${icon('nufus')}<b class="num ${pop.free ? '' : 'kotu'}">${s.test ? '∞' : pop.free}</b><small class="num">/ ${pop.max}<span class="uz"> nüfus</span></small></div></div>
+    <div class="plaka ustek"><button data-act="nav" data-d="&quot;ekip&quot;" aria-label="İnşaat ekipleri: ${R.busyCrews(s)} / ${R.crews(s)} dolu" title="İnşaat ekipleri">${icon('isci')}<span><b class="num ${!s.test && R.busyCrews(s) >= R.crews(s) ? 'kotu' : ''}">${R.busyCrews(s)}/${R.crews(s)}</b><small>Ekip</small></span></button><button class="elm" data-act="nav" data-d="&quot;elmas&quot;" aria-label="Elmas" title="Elmas">${icon('elmas')}<span><b class="num">${s.test ? '∞' : num(s.elmas)}</b><small>Elmas</small></span>${now() >= s.hediye ? '<i class="rozet">!</i>' : ''}</button></div>
     <div class="plaka hesap"><b data-ham>${esc(G.me.name)}</b><button class="simge" data-act="zoom" data-d="1.25" aria-label="Yakınlaştır">${icon('arti')}</button><button class="simge" data-act="zoom" data-d="0.8" aria-label="Uzaklaştır">${icon('eksi')}</button><button class="simge" data-act="nav" data-d="&quot;ayar&quot;" aria-label="Ayarlar" title="Ayarlar">${icon('ayar')}</button></div>`);
   put($('.gezin'), 'nav', NAV.map(([k, l]) => `<button data-act="nav" data-d="&quot;${k}&quot;" aria-pressed="${ui.panel === k}">${icon(k)}${l}${k === 'rapor' && G.unseen ? `<span class="rozet">${G.unseen}</span>` : ''}</button>`).join(''));
   const jobs = s.buildings.filter(b => b.up).map(b => [buildingNameOf(b.type, R.eraOf(b.up.to), s.imp), b.up.end]); if (s.train[0]) { const t = s.train[0], u = R.parseUnit(t.unit); jobs.push([`${unitNameOf(u.cls, u.age, s.imp)} × ${t.left}`, t.next + t.each * (t.left - 1)]); }
@@ -93,7 +108,7 @@ function render() {
   put($('.sira'), 'jobs', phone && (ui.panel || G.city?.ghost || G.city?.sur) ? '' : jobs.slice(0, 4).map(([n, e]) => `<div class="plaka is">${icon('cekic')}${n}<span class="num" data-end="${e}"></span></div>`).join('') + (a ? `<button class="plaka hedef" data-act="open" data-d="&quot;${a[1]}&quot;">${a[0]}</button>` : ''));
   const side = $('#yan'), p = ui.panel && panels[ui.panel];
   if (!p) { put(side, 'panel', ''); return clocks(); }
-  const ctx = { s, ui, world: G.world, reports: G.reports, now: now() }, title = typeof p.title === 'function' ? p.title(ctx) : p.title;
+  const ctx = { s, ui, world: G.world, reports: G.reports, now: now(), ayarlar }, title = typeof p.title === 'function' ? p.title(ctx) : p.title;
   const html = `<section class="panel plaka ${p.wide ? 'genis' : ''}" aria-label="${title}"><header><h2 tabindex="-1" style="outline:0">${title}</h2><button class="simge" data-act="open" data-d="null" aria-label="Kapat">${icon('kapat')}</button></header><div class="govde">${p.body(ctx)}</div></section>`;
   if (G.html.panel !== html) {
     // Yeniden çizerken kaydırma yerini ve odağı koru.
@@ -127,14 +142,14 @@ async function send(path, body, after) {
   catch (e) { toast(e.message, true); if (G && e.status === 400) refresh(); }
   finally { busy = false; }
 }
-const EYLEM_SES = { build: 'yerlestir', upgrade: 'insa', move: 'tasi', demolish: 'yik', research: 'arastir', train: 'egit', disband: 'kapat', hireCommander: 'komutan', hireManager: 'komutan', upgradeManager: 'para', assignManager: 'tik', setDefCommander: 'kilic1', expand: 'toprak' };
-function eylemSesi({ type, data }) { cal(type === 'wall' ? { cit: 'cit', sil: 'yik' }[data.tip] ?? 'sur' : EYLEM_SES[type] ?? 'tik'); if (type === 'build') setTimeout(() => cal('insa', { kuvvet: 0.7 }), 350); if (type === 'hireCommander') duyuru(`/img/portre/${['inanna', 'leon', 'alaca', 'ferro', 'nevra', 'atlas'].includes(data.id) ? G.s.imp + '-' : ''}${data.id}.webp`, commanderNameOf(data.id, G.s.imp), 'Yeni komutan', 'huk'); if (type === 'hireManager') duyuru(`/img/portre/${data.id}.webp`, MANAGERS.find(m => m.id === data.id).name, 'Yeni yönetici', 'huk'); }
+const EYLEM_SES = { build: 'yerlestir', upgrade: 'insa', move: 'tasi', demolish: 'yik', research: 'arastir', train: 'egit', disband: 'kapat', hireCommander: 'komutan', hireManager: 'komutan', upgradeManager: 'para', assignManager: 'tik', setDefCommander: 'kilic1', expand: 'toprak', hizlandir: 'bitti', ekipAl: 'komutan', depoDoldur: 'para', hediye: 'para' };
+function eylemSesi({ type, data }) { cal(type === 'wall' ? { kopru: 'yerlestir', cit: 'cit', sil: 'yik' }[data.tip] ?? 'sur' : EYLEM_SES[type] ?? 'tik'); if (type === 'build') setTimeout(() => cal('insa', { kuvvet: 0.7 }), 350); if (type === 'hireCommander') duyuru(`/img/portre/${['inanna', 'leon', 'alaca', 'ferro', 'nevra', 'atlas'].includes(data.id) ? G.s.imp + '-' : ''}${data.id}.webp`, commanderNameOf(data.id, G.s.imp), 'Yeni komutan', 'huk'); if (type === 'hireManager') duyuru(`/img/portre/${data.id}.webp`, MANAGERS.find(m => m.id === data.id).name, 'Yeni yönetici', 'huk'); }
 function ceremony() { cal('cag'); ortamSec(); const E = ERA[G.s.age], d = document.createElement('div'); d.className = 'cagsahne'; d.innerHTML = `<p class="d">${G.s.age + 1}. çağ</p><h1>${AGES[G.s.age]}</h1><p>${donemOf(G.s.age, G.s.imp)}</p><div class="gecit">${['ev', 'merkez', 'kisla'].map(t => `<img src="${buildingURL(t, G.s.age * 3 + 1, G.s.imp)}" alt="">`).join('')}</div>`; document.body.append(d); setTimeout(() => d.remove(), 4300); open(null); }
 function renderGhost() {
   const g = G.city.ghost, el = $('#yer'), w = G.city.sur;
   if (w) {
-    const n = w.yol.length, b = w.tip === 'sil' ? 0 : R.surCost(w.tip, G.s.age).malzeme * n, adet = Object.keys(G.s.surlar).length, blok = w.tip !== 'sil' && R.surBlock(G.s, w.tip);
-    const h = `<div class="plaka yerles duvarlar"><div class="sekme">${[...SUR_TIP, 'sil'].map(t => `<button data-act="wall" data-d="&quot;${t}&quot;" aria-pressed="${t === w.tip}">${{ cit: 'Çit', sur: 'Sur', kapi: 'Kapı', sil: 'Sil' }[t]}</button>`).join('')}</div><span class="num">${blok ? blok : n ? (b ? `${icon('malzeme')} <span class="${b > G.s.res.malzeme ? 'kotu' : ''}">${num(b)}</span> · ${n} parça` : `${n} parça`) : `${adet}/${R.surLimit(G.s)}`}</span><button class="btn" data-act="wallbitti">Bitti</button><small class="soluk">Sürükleyerek döşe. Haritayı iki parmakla kaydır.</small></div>`;
+    const n = w.yol.length, b = w.tip === 'sil' ? 0 : R.surCost(w.tip, G.s.age).malzeme * n, adet = R.surSay(G.s, w.tip), blok = w.tip !== 'sil' && R.surBlock(G.s, w.tip);
+    const h = `<div class="plaka yerles duvarlar"><div class="sekme">${[...SUR_TIP, 'sil'].map(t => `<button data-act="wall" data-d="&quot;${t}&quot;" aria-pressed="${t === w.tip}">${{ cit: 'Çit', sur: 'Sur', kapi: 'Kapı', kopru: 'Köprü', sil: 'Sil' }[t]}</button>`).join('')}</div><span class="num">${blok ? blok : n ? (b ? `${icon('malzeme')} <span class="${!G.s.test && b > G.s.res.malzeme ? 'kotu' : ''}">${num(b)}</span> · ${n} parça` : `${n} parça`) : `${adet}/${w.tip === 'kopru' ? R.kopruLimit(G.s) : R.surLimit(G.s)}`}</span><button class="btn" data-act="wallbitti">Bitti</button><small class="soluk">${w.tip === 'kopru' ? 'Akarsuyun bir kıyısından öbürüne sürükle.' : 'Sürükleyerek döşe.'} Haritayı iki parmakla kaydır.</small></div>`;
     if (el.innerHTML !== h && G.html.duvar !== h) { el.innerHTML = h; G.html.duvar = h; } return;
   }
   if (G.html.duvar) { G.html.duvar = null; el.innerHTML = ''; }
@@ -155,6 +170,8 @@ const CLICK = {
   wall(t) { if (G.ui.panel) open(null); if (!G.city.sur && G.city.zoom < 0.8) G.city.zoomBy(0.95 / G.city.zoom); G.city.surKipi(t); renderGhost(); },
   wallbitti() { G.city.surKipi(null); renderGhost(); },
   ayar([a, v]) { ayarla(a, v); if (a === 'dil') dilDegis(); },
+  test(v) { window.YEREL.testYap(v); refresh(); },
+  async satinal(p) { try { location.href = (await api('satinal', { paket: p })).url; } catch (e) { toast(e.message, true); } },
   hiz(h) { window.YEREL.hizYap(h); refresh(); },
   sesdene() { cal('zafer'); },
   bastan() { if (G.ui.sure !== 'bastan') G.ui.sure = 'bastan'; else { window.YEREL.bastan(); location.reload(); } },

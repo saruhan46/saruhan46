@@ -109,7 +109,7 @@ test('imparatorluk bir kez seçilir ve üstünlüğü altın çağda iki katına
   s.age = 4; assert.ok(Math.abs(R.rates(s).altin / altin - 1.16) < 1e-9);
   for (const [id, e] of Object.entries(EMPIRES)) {
     assert.equal(e.donem.length, 10, id); assert.equal(e.komutan.length, 10, id);
-    for (const [t, m] of Object.entries(e.bina)) { assert.ok(BUILDINGS[t], id + t); for (const a in m) assert.ok(a >= 1 && a <= 6); }
+    for (const [t, m] of Object.entries(e.bina)) { assert.ok(BUILDINGS[t], id + t); for (const a in m) assert.ok(a >= 1 && a <= 9); }
   }
   for (let i = 0; i < 50; i++) assert.notEqual(R.campaignFoe(i, 'rus'), 'rus');
 });
@@ -212,5 +212,69 @@ test('eski kare haritadaki şehir bina kaybetmeden taşınır', () => {
     for (let y = 0; y + 3 <= g; y += 3) for (let x = 0; x + 3 <= g; x += 3) s.buildings.push({ id: id++, type: x === 3 && y === 3 ? 'merkez' : 'ev', x, y, level: 1, up: null });
     const n = s.buildings.length; R.migrate(s); assert.equal(s.buildings.length, n);
     for (const b of s.buildings) assert.ok(R.fits(s, b.type, b.x, b.y, b.id), `çağ ${age}, bina ${b.id}`);
+  }
+});
+test('yıkıp yeniden kurmak hiçbir zaman yükseltmekten ucuz ya da hızlı değildir', () => {
+  const top = c => Object.values(c).reduce((a, b) => a + b, 0);
+  for (const t of Object.keys(BUILDINGS)) for (let age = 1; age < 10; age++) {
+    const s = start(); s.age = age; const to = R.startLevel(s);
+    // Önceki çağın herhangi bir seviyesinden yeni çağın ilk seviyesine yükseltmek
+    for (let l = Math.max(1, to - 3); l < to; l++) {
+      let c = 0, sure = 0; for (let k = l; k < to; k++) { c += top(R.upgradeCost(t, k)); sure += R.upgradeTime(s, t, k); }
+      assert.ok(c < top(R.buildCost(t, to)) + top(R.demolishCost({ type: t, level: l })), `${t} çağ ${age}`);
+      if (l === to - 1) assert.ok(sure <= R.buildTime(s, t, to), `${t} süre ${age}`);
+    }
+  }
+  const s = start(); act(s, 'build', { type: 'ev', x: 56, y: 58 }); bitir(s); const b = s.buildings.at(-1), altin = s.res.altin, malzeme = s.res.malzeme;
+  act(s, 'demolish', { id: b.id }); assert.ok(s.res.altin < altin); assert.equal(s.res.malzeme, malzeme);
+  act(s, 'build', { type: 'ev', x: 56, y: 58 }); bitir(s); s.res.altin = 0; assert.throws(() => act(s, 'demolish', { id: s.buildings.at(-1).id }), /kaynağın/);
+});
+test('elmas: hızlandırır, ekip tutar, depo doldurur; yetmezse hiçbir şey değişmez', () => {
+  const s = start(); s.elmas = 1000; act(s, 'build', { type: 'kisla', x: 56, y: 58 }); const b = s.buildings.at(-1); b.up.end = s.t + 4 * R.HOUR;
+  assert.equal(R.bitirUcreti(4 * R.HOUR), 24);
+  act(s, 'hizlandir', { tur: 'bina', id: b.id, yari: true }); assert.equal(s.elmas, 988); assert.equal(b.up.end, s.t + 2 * R.HOUR);
+  act(s, 'hizlandir', { tur: 'bina', id: b.id }); assert.equal(s.elmas, 976); assert.equal(b.up, null); assert.equal(b.level, 1);
+  assert.throws(() => act(s, 'hizlandir', { tur: 'bina', id: b.id }), /iş yok/); assert.throws(() => act(s, 'hizlandir', { tur: 'yok' }), /iş yok/);
+  act(s, 'train', { cls: 'piyade', age: 0, n: 5 }); act(s, 'hizlandir', { tur: 'egitim' }); assert.equal(s.units['piyade:0'], 5); assert.equal(s.train.length, 0);
+  const n = R.crews(s); act(s, 'ekipAl'); assert.equal(R.crews(s), n + 1);
+  s.res.altin = 0; act(s, 'depoDoldur', { res: 'altin' }); assert.equal(s.res.altin, R.capacity(s)); assert.throws(() => act(s, 'depoDoldur', { res: 'altin' }), /dolu/); assert.throws(() => act(s, 'depoDoldur', { res: '__proto__' }), R.RuleError);
+  s.elmas = 0; assert.throws(() => act(s, 'ekipAl'), /elmas/); s.res.gida = 0; assert.throws(() => act(s, 'depoDoldur', { res: 'gida' }), /elmas/); assert.equal(s.res.gida, 0);
+  s.elmas = 1e5; while (R.ekipUcreti(s)) act(s, 'ekipAl'); assert.throws(() => act(s, 'ekipAl'), /En çok/);
+  for (const ms of [1, 5e5, 7e5, 3.6e6, 4e7]) assert.ok(R.yariUcreti(ms) + R.bitirUcreti(ms / 2) >= R.bitirUcreti(ms), 'yarılamak kestirme değildir');
+});
+test('elmas hediyesi seyrek ve sınırlıdır, oyunda kendiliğinden artmaz', () => {
+  const s = R.newState(T0); assert.throws(() => act(s, 'hediye'), /zamanı/);
+  R.advance(s, T0 + 10 * 24 * R.HOUR); assert.equal(s.elmas, R.ELMAS_BASLANGIC);
+  act(s, 'hediye'); assert.equal(s.elmas, R.ELMAS_BASLANGIC + R.HEDIYE); assert.throws(() => act(s, 'hediye'), /zamanı/);
+});
+test('köprü yalnızca akarsuya kurulur, iki kıyıyı birleştirince altın kazandırır', () => {
+  const s = start(); s.age = 9; let hat = null;
+  for (let b = 0; b < BOLGELER.length; b++) if (BOLGELER[b]) s.toprak.push(b);
+  for (let y = 2; y < DUNYA - 2 && !hat; y++) for (let x = 2; x < DUNYA - 9 && !hat; x++) if (arazi(x, y) === 'n' && 'oack'.includes(arazi(x - 1, y))) { let n = 0; while (arazi(x + n, y) === 'n') n++; if (n < 6 && 'oack'.includes(arazi(x + n, y)) && Array.from({ length: n }, (_, i) => R.surKonur(s, x + i, y, 'kopru')).every(Boolean)) hat = Array.from({ length: n }, (_, i) => [x + i, y]); }
+  assert.ok(hat, 'köprülük yer'); assert.throws(() => act(s, 'wall', { tip: 'kopru', yer: [[56, 58]] }), /akarsuya/); assert.throws(() => act(s, 'wall', { tip: 'cit', yer: hat }), /kurulamaz/);
+  const once = R.rates(s).altin, sur = R.surBonus(s); act(s, 'wall', { tip: 'kopru', yer: hat }); assert.ok(R.gecitler(s) >= 1); assert.ok(R.rates(s).altin > once); assert.equal(R.surBonus(s), sur); assert.equal(R.surSay(s, 'sur'), 0);
+  act(s, 'wall', { tip: 'sil', yer: hat }); assert.equal(R.gecitler(s), 0);
+});
+test('sosyal alan halkı mutlu eder, üretim artışı sınırlıdır', () => {
+  const s = start(), once = R.rates(s).gida; s.buildings.push({ id: 90, type: 'sosyal', x: 50, y: 50, level: 1, up: null }); assert.ok(R.rates(s).gida > once);
+  for (let i = 0; i < 30; i++) s.buildings.push({ id: 100 + i, type: 'sosyal', x: 0, y: 0, level: 30, up: null }); assert.equal(R.mutluluk(s), 0.2);
+  for (const [id, e] of Object.entries(EMPIRES)) { for (let a = 1; a < 10; a++) assert.ok(e.bina.sosyal[a], id + a); assert.equal(e.kilik.length, 10); for (const c of ['piyade', 'menzilli', 'hizli', 'agir']) for (let a = 0; a < 10; a++) assert.ok(e.birlik[c][a], id + c + a); }
+});
+test('geliştirici denemesinde bekleme ve kaynak sınırı yoktur, kapanınca normal kurallar döner', () => {
+  const s = R.newState(T0); s.test = true; for (const r in s.res) s.res[r] = 0; s.elmas = 0;
+  for (const [type, x, y] of [['kisla', 56, 58], ['ev', 60, 66], ['malzeme', 56, 62], ['arastirma', 66, 62]]) act(s, 'build', { type, x, y }); // ekip sınırı aşılır
+  assert.ok(R.busyCrews(s) > R.crews(s)); R.advance(s, s.t + 2000); assert.equal(R.busyCrews(s), 0);
+  act(s, 'research', { slot: 'tarim', age: 0 }); assert.ok(R.hasTech(s, 'tarim', 0)); act(s, 'train', { cls: 'piyade', age: 0, n: 100 }); assert.equal(s.units['piyade:0'], 100); act(s, 'ekipAl'); assert.equal(s.elmas, 0);
+  while (s.age < R.MAX_AGE) act(s, 'testCag'); assert.throws(() => act(s, 'testCag'), /Son çağ/);
+  delete s.test; for (const r in s.res) s.res[r] = 0; assert.throws(() => act(s, 'upgrade', { id: 2 }), R.RuleError); assert.throws(() => act(s, 'testCag'), /deneme/); assert.throws(() => act(s, 'expand', { b: R.openLand(s)[0] }), /kaynağın/);
+});
+test('eski kayıtta kışla ve araştırma büyüyünce bina kaybolmaz', () => {
+  for (let age = 0; age < 10; age++) {
+    const s = R.newState(T0); s.v = 3; s.age = age; delete s.elmas; let id = 50;
+    const dolu = (x, y, n) => s.buildings.some(b => { const m = b.eski ?? BUILDINGS[b.type].size; return x < b.x + m && b.x < x + n && y < b.y + m && b.y < y + n; });
+    for (let y = 52; y < 76; y += 2) for (let x = 52; x < 76; x += 2) if (!dolu(x, y, 2) && [0, 1].every(i => [0, 1].every(j => 'oack'.includes(arazi(x + i, y + j))))) s.buildings.push({ id, type: id % 9 ? 'ev' : id % 2 ? 'kisla' : 'arastirma', eski: 2, x, y, level: 1, up: null }), id++;
+    const ok = s.buildings.filter(b => { const t = b.type; b.type = 'ev'; const r = t === 'merkez' || R.fits(s, 'ev', b.x, b.y, b.id); b.type = t; return r; }); s.buildings = ok; for (const b of ok) delete b.eski;
+    const n = ok.length; R.migrate(s); assert.equal(s.buildings.length, n); assert.equal(s.elmas, R.ELMAS_BASLANGIC);
+    for (const b of s.buildings) assert.ok(R.fits(s, b.type, b.x, b.y, b.id), `çağ ${age} ${b.type}`);
   }
 });
