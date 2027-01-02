@@ -539,6 +539,7 @@ def govde_y(x, y, w, d, h, z=0, e=None, roof=None, dr=True, tacli=False, **k):
 I.govde = govde_y; govde = govde_y
 _sav = I.savunma_i
 def savunma_m(e):
+    if e > 6: return BINA['savunma'](e)
     if A[0] != 'osmanli' or e > 3: return _sav(e)
     m = mat('block', '#9a9184'); box(m, .12, .12, 0, .76, .76, .12, .01); burc(.5, .5, .29, [0, .8, .95, 1.1][e], m, True); bayrak(.88, .14, .1, .8, .6)
 BOY.update(arastirma=3, kisla=3); BINA['sosyal'] = sosyal_m
