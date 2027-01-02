@@ -13,7 +13,7 @@ const { server } = createApp({
   hiz, proxy: env.PROXY === '1', secure: env.HTTPS === '1', deneme,
   google: g ? { id: g[0], sir: g[1], adres: g[2] } : null, odeme: o ? { sayfa: o[0], anahtar: o[1] } : null,
 });
-server.listen(port, () => console.log(`Çağlar oyunu hazır: http://localhost:${port} (hız ${hiz}x${deneme ? ', geliştirici denemesi' : ''})`));
+server.listen(port, env.DINLE, () => console.log(`Çağlar oyunu hazır: http://localhost:${port} (hız ${hiz}x${deneme ? ', geliştirici denemesi' : ''})`));
 const stop = () => { server.close(() => process.exit(0)); server.closeAllConnections(); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
