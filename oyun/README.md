@@ -26,6 +26,7 @@ Sonra http://localhost:3000 adresini açın. Aynı ağdaki arkadaşlarınız `ht
 | `PORT` | Dinlenen kapı | 3000 |
 | `OYUN_HIZI` | Üretim, inşaat, eğitim ve araştırma hızı; hızlı bir oyun için 10 deneyin | 1 |
 | `VERITABANI` | Kayıt dosyası; yedek almak için sunucuyu durdurup kopyalayın | `veri/oyun.db` |
+| `DINLE` | Dinlenen adres; `127.0.0.1` verilirse yalnızca aynı makineden erişilir | hepsi |
 | `HTTPS` | `1`: oturum çerezi yalnızca HTTPS üzerinden gider | kapalı |
 | `PROXY` | `1`: istemci adresi ters vekilin `X-Forwarded-For` başlığından okunur | kapalı |
 | `DENEME` | `1`: geliştirici denemesi; bekleme, kaynak ve elmas sınırı yoktur. Herkese açık sunucuda kapalı bırakın | kapalı |
@@ -34,6 +35,16 @@ Sonra http://localhost:3000 adresini açın. Aynı ağdaki arkadaşlarınız `ht
 | `ODEME_SAYFASI`, `ODEME_ANAHTARI` | Ödeme sayfasının adresi ve bildirim imza anahtarı; verilince elmas satışı açılır | |
 
 İnternete açarken sunucuyu HTTPS sağlayan bir ters vekilin arkasına koyun ve `HTTPS=1 PROXY=1` verin. Parola sıfırlama yoktur.
+
+### Sunucuya kurmak
+
+Boş bir Ubuntu 24.04 sunucuda (1 GB bellek yeter) yönetici olarak:
+
+```
+bash <(curl -fsSL https://raw.githubusercontent.com/saruhan46/saruhan46/claude/admiring-franklin-m4jhl7/oyun/sunucu/kur.sh)
+```
+
+Oyunu hizmet olarak kurar; HTTPS, güvenlik duvarı ve günlük yedeği ayarlar. Sonrasında `caglar durum`, `caglar guncelle`, `caglar google`, `caglar deneme ac/kapat`, `caglar yedek`, `caglar kayit` komutları kullanılır. Yedekler aynı diskte durur; sağlayıcının kendi yedeğini de açın.
 
 ### Gmail ile giriş
 

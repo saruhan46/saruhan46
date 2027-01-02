@@ -32,7 +32,7 @@ case ${1:-} in
     [[ "$s" =~ ^[A-Za-z0-9._-]{10,}$ ]] || { echo "Sır eksik ya da hatalı görünüyor." >&2; exit 1; }
     yaz GOOGLE_ID "$i"; yaz GOOGLE_SIR "$s"; yaz ADRES "https://$ALAN"; yenile; echo "Gmail girişi açıldı: https://$ALAN" ;;
   deneme)
-    case ${2:-} in ac) yaz DENEME 1 ;; kapat) yaz DENEME 0 ;; *) echo "caglar deneme ac  ya da  caglar deneme kapat"; exit 1 ;; esac; yenile; echo "Geliştirici denemesi: $2" ;;
+    case ${2:-} in ac) yaz DENEME 1 ;; kapat) yaz DENEME 0 ;; *) echo "caglar deneme ac  ya da  caglar deneme kapat"; exit 1 ;; esac; yenile; [ "$2" = ac ] && echo "Geliştirici denemesi açıldı." || echo "Geliştirici denemesi kapandı." ;;
   yedek) yedek ;;
   kayit) journalctl -u caglar -u caddy -n 60 --no-pager ;;
   *) echo "Kullanım: caglar durum | guncelle | google | deneme ac/kapat | yedek | kayit" ;;
